@@ -206,6 +206,8 @@ Latte 默认使用浅色实底，仅底栏透明，避免终端的深色壁纸�
 
 Copilot 需要单独通过 `:Copilot auth` 登录。Sidekick 的 Codex、Claude 等 CLI 需各自安装并登录，查看 `:checkhealth sidekick`。未配置 AI 账号时，文件编辑、导航和汉化功能仍可使用。AI 服务与其订阅不包含在项目中。
 
+WindVim 在 Sidekick 启动的 Claude Code 中启用[全屏渲染](https://code.claude.com/docs/en/fullscreen)，将输入框与状态栏固定在面板底部，避免下方留出大块空白。更新配置后需重新启动 Claude 会话才能加载；仅隐藏再显示面板不会重启进程。全屏模式使用 Claude 内部滚动，可用 `Ctrl+o` 查看对话记录。
+
 ## 常用操作
 
 Leader 键是 **空格**。大多数行为沿用 [LazyVim 默认快捷键](https://www.lazyvim.org/keymaps)。

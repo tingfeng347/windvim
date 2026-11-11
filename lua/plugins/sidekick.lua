@@ -193,6 +193,13 @@ return {
     end,
     opts = {
       cli = {
+        tools = {
+          claude = {
+            -- Keep the prompt/footer at the bottom of its panel. The classic
+            -- renderer leaves unused rows below them in a tall split.
+            env = { CLAUDE_CODE_NO_FLICKER = "1" },
+          },
+        },
         win = {
           -- "right" is already the default; spelled out to make the intent
           -- (VS Code style sidebar) obvious.

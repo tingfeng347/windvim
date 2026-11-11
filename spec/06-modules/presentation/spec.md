@@ -1,5 +1,15 @@
 # 项目标识与 README
 
+## 2026-11-08 · Claude 侧栏底部空白
+
+- 目标：右侧 Claude 的输入框和状态栏固定在面板底部；修复仓库并同步本机配置。
+- 原因：Claude 经典渲染模式将短会话和输入框从顶部连续排列；实机窗口与 PTY 均为 25 × 57，空白并非尺寸不同步。真实附加 UI 的独立 Sidekick/Claude 复现中，25 行面板下方有 14 行空白。
+- 实现：通过 Sidekick 的 Claude 工具环境启用 `CLAUDE_CODE_NO_FLICKER=1`，使用官方全屏渲染；只作用于 WindVim 启动的 Claude。
+- 验收入口：`uv run --with pynvim python .tests/sidekick/run.py`，使用已安装 Sidekick 与真实 Claude v2.1.311，只检查欢迎页，不提交模型请求。修复前断言失败（14 行底部空白）；使用安装后的配置复验，初始、缩小至 15 行、放大至 30 行、隐藏/重开、三面板及恢复两面板这六种场景均为 0 行底部空白。隐藏/重开未重启进程，三面板保持同列堆叠。
+- 验证：32 个 Lua 文件与 3 个 JSON 检查、`git diff --check` 通过；真实附加 UI 导出的 `.tests/sidekick/after.png` 已查看，输入框和状态栏位于面板底部。规范与需求自审通过。
+- 状态：代码与本机同步完成；仅部署变动的 `lua/plugins/sidekick.lua`，逐字节核对一致，保留本机较新的插件锁定版本。原文件备份为 `~/.config/windvim.backups/20261108-092330/sidekick.lua`。已有会话仍使用旧渲染模式，需重启 WindVim 并重新启动 Claude 会话；保留当前未提交的输入。
+- 依据：[Claude 官方全屏渲染文档](https://code.claude.com/docs/en/fullscreen)说明输入框固定在底部，支持通过此环境变量启用。
+
 ## 2026-10-31 · 原生右键菜单文字透叠修复
 
 - 用户截图显示原生 PopUp 菜单文字与底层代码重叠；目标是右键菜单有完整不透明背景，编辑区和 Blink 补全外观保持原样。

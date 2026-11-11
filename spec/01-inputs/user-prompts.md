@@ -1,5 +1,11 @@
 # 用户原始输入
 
+## 2026-11-08 · Claude 侧栏底部空白
+
+> [Image #1] windvim的右边的终端界面的claude下边有空白，本地的仓库的windvim修复一下，然后本地也同步一下
+
+附件：`/var/folders/hd/zvq01dtn4ws974b1s1_v83p40000gn/T/codex-clipboard-5BcSq7.png`。
+
 ## 2026-10-31 · 右键菜单透明问题
 
 > [Image #1]右键的选择框里面的背景会透过去，导致重修复
