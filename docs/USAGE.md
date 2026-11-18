@@ -208,6 +208,8 @@ Copilot 需要单独通过 `:Copilot auth` 登录。Sidekick 的 Codex、Claude 
 
 WindVim 在 Sidekick 启动的 Claude Code 中启用[全屏渲染](https://code.claude.com/docs/en/fullscreen)，将输入框与状态栏固定在面板底部，避免下方留出大块空白。更新配置后需重新启动 Claude 会话才能加载；仅隐藏再显示面板不会重启进程。全屏模式使用 Claude 内部滚动，可用 `Ctrl+o` 查看对话记录。
 
+右侧 CLI 面板的鼠标事件一律交给 CLI 自己处理：滚轮在面板里滚动对话，点击、拖动也由 CLI 接收，不会变成 Neovim 选中或平移面板画面。面板不在插入/终端模式时（例如刚按过 `Esc`，或焦点还在编辑器里），WindVim 会先切回终端模式再把鼠标事件重放给 CLI，所以滚轮不会把整个面板推走。面板的 PTY 尺寸在打开、缩放、堆叠变化后也会重新同步，避免 CLI 只画上半部分、下方留白。
+
 ## 常用操作
 
 Leader 键是 **空格**。大多数行为沿用 [LazyVim 默认快捷键](https://www.lazyvim.org/keymaps)。

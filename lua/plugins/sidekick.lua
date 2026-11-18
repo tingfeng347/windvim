@@ -69,6 +69,54 @@ local function balance_columns()
   end
 end
 
+--- Panels are mouse first interfaces: the CLI scrolls its own conversation and
+--- selects its own text. Neovim's terminal *normal* mode - what a panel is in
+--- after `<esc>`, and what it is in while another window has the focus - turns
+--- the wheel and a drag into cursor and selection work on the rendered screen,
+--- so the whole panel moves (or its text gets selected) instead of the
+--- conversation scrolling. Neovim forwards mouse events from terminal mode, so
+--- switch to it and replay the event at the same screen position.
+---@param button string "wheel"|"left"
+---@param action string "up"|"down"|"press"
+local function replay_mouse(button, action)
+  local pos = vim.fn.getmousepos()
+  local row, col = pos.screenrow - 1, pos.screencol - 1
+  if vim.fn.mode(1) ~= "t" then
+    vim.cmd("startinsert")
+  end
+  -- let the mode change land before the replayed event is processed
+  vim.schedule(function()
+    vim.api.nvim_input_mouse(button, action, "", 0, row, col)
+  end)
+end
+
+--- Neovim resizes a terminal's pty whenever its window is resized, but a panel
+--- can still end up drawing into a smaller area than its window: the CLI keeps
+--- repainting its old, smaller frame and the rows below stay blank or show
+--- leftovers, which reads as the panel being "dragged" out of place. Pushing the
+--- window size to the pty again makes the TUI repaint the full panel.
+---@param win integer
+local function sync_panel_size(win)
+  if not vim.api.nvim_win_is_valid(win) then
+    return
+  end
+  local buf = vim.api.nvim_win_get_buf(win)
+  if vim.bo[buf].filetype ~= "sidekick_terminal" then
+    return
+  end
+  local height = vim.api.nvim_win_get_height(win)
+  -- Alternate screen TUIs fill the pty exactly, so fewer buffer lines than rows
+  -- in the window means the CLI is still drawing into a smaller area.
+  if vim.api.nvim_buf_line_count(buf) >= height then
+    return
+  end
+  local job = vim.b[buf].terminal_job_id
+  if not job then
+    return
+  end
+  pcall(vim.fn.jobresize, job, vim.api.nvim_win_get_width(win), height)
+end
+
 --- Decide where this panel goes, by adjusting `terminal.opts`, which sidekick
 --- hands to `nvim_open_win` as is.
 ---@param terminal sidekick.cli.Terminal
@@ -188,6 +236,41 @@ return {
             return
           end
           vim.schedule(balance_columns)
+        end,
+      })
+
+      -- Keep the mouse on the CLI side of the panel, in every mode. The CLI's own
+      -- scroll and selection are what the wheel and a drag are for; Neovim must
+      -- not move or select the rendered screen around instead.
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "sidekick_terminal",
+        callback = function(ev)
+          local opts = { buffer = ev.buf, silent = true, desc = "Hand the mouse to the CLI" }
+          vim.keymap.set("n", "<ScrollWheelUp>", function()
+            replay_mouse("wheel", "up")
+          end, opts)
+          vim.keymap.set("n", "<ScrollWheelDown>", function()
+            replay_mouse("wheel", "down")
+          end, opts)
+          vim.keymap.set("n", "<LeftMouse>", function()
+            replay_mouse("left", "press")
+          end, opts)
+        end,
+      })
+
+      -- Heal a panel whose pty ended up smaller than the window it draws in
+      -- (blank or stale rows below the TUI). Covers opening, resizing and
+      -- closing panels, and resizing the editor itself.
+      vim.api.nvim_create_autocmd({ "BufWinEnter", "WinClosed", "WinResized", "VimResized" }, {
+        callback = function(ev)
+          if ev.event == "BufWinEnter" and vim.bo[ev.buf].filetype ~= "sidekick_terminal" then
+            return
+          end
+          vim.schedule(function()
+            for _, win in ipairs(vim.api.nvim_list_wins()) do
+              sync_panel_size(win)
+            end
+          end)
         end,
       })
     end,

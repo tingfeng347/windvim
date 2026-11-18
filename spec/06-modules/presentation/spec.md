@@ -1,5 +1,15 @@
 # 项目标识与 README
 
+## 2026-11-18 · 右侧 CLI 面板的鼠标与 PTY 尺寸
+
+- 目标：右侧终端面板里滚轮/拖动只滚动 CLI 的对话，面板画面本身不被 Neovim 推走或选中；顺手修掉 CLI 只画上半屏、下方留白的状态。
+- 原因：面板在 Neovim 的终端普通模式（按过 `Esc`，或焦点在编辑器窗口）时，鼠标事件由 Neovim 处理：滚轮滚动终端缓冲区的视口、左键拖动变成可视模式选区，CLI 收不到事件。Codex 0.169.1 的 TUI 自带指针捕获（拖选复制），事件到不了它这里就什么都不滚。
+- 实现（`lua/plugins/sidekick.lua`）：
+  - `sidekick_terminal` 缓冲区在普通模式下把 `<ScrollWheelUp/Down>`、`<LeftMouse>` 重放给 CLI：先 `startinsert` 回到终端模式，再按原屏幕坐标调用 `nvim_input_mouse`，恢复 Neovim 原本的转发路径。
+  - 新增 `sync_panel_size`：面板缓冲区行数少于窗口高度（全屏 TUI 应恰好填满 PTY）时用 `jobresize` 把窗口尺寸重新推给 PTY，CLI 随即重绘整个面板；挂在 `BufWinEnter`/`WinClosed`/`WinResized`/`VimResized` 上。
+- 验证：真实 WindVim 配置 + tmux 200×70 中，启用鼠标的假 TUI 在按 `Esc` 后收到 `<64;17;20M`（滚轮）与 `<0;27;25M`（左键）；真实 `codex resume --last`（v0.169.1）在普通模式下滚轮能上滚对话，出现 `↓ Back to bottom · esc`。PTY 尺寸失配用 `jobresize` 人为制造（68×66 → 20×30），修复前画面停在左上留白，`jobresize` 与「窗口高度 −1/+1 + redraw」都能让 CLI 重绘满屏，最终采用前者（无闪烁）。
+- 状态：仓库与本机 `~/.config/windvim` 同步；备份 `~/.config/windvim.backups/20261118-105833/lua/plugins/sidekick.lua`。已开着的 CLI 会话不需要重启，新映射对现有缓冲区生效（FileType 在面板创建时挂载，重启 WindVim 后同样生效）。
+
 ## 2026-11-08 · Claude 侧栏底部空白
 
 - 目标：右侧 Claude 的输入框和状态栏固定在面板底部；修复仓库并同步本机配置。
