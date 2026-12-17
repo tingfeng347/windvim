@@ -50,7 +50,14 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 
 ### Windows 原生安装
 
-先准备 [Scoop](https://scoop.sh/) 和 Git。在 CMD 或 PowerShell 中运行下面的命令。安装器需要 **PowerShell 7 或更高版本**。如果只有 Windows PowerShell 5.1，按 `Y` 同意通过 WinGet 安装最新稳定版 PowerShell，按 `N` 取消。
+**第一次安装无需提前准备 Git 或 Scoop。**
+
+1. [下载 ZIP 压缩包](https://github.com/tingfeng347/windvim/archive/refs/heads/main.zip)，右键选择“全部解压”。
+2. 打开解压后的文件夹，双击 **安装 WindVim.cmd**，无需以管理员身份运行。
+3. 如果缺少 PowerShell 7 或 Scoop，安装器会分别询问。按 **Y** 同意安装，按 **N** 取消。Scoop 用于下载缺少的工具，输入选择后按回车确认。
+4. 看到“安装完成”后，打开新终端，输入 `windvim` 并按回车。
+
+已有 Git 的用户也可以在 CMD 或 PowerShell 中执行：
 
 ```powershell
 git clone https://github.com/tingfeng347/windvim.git
@@ -108,7 +115,7 @@ windvim README.md
 
 ## 更新
 
-在最初克隆的项目目录运行：
+Windows ZIP 用户请下载并解压新版，在新目录中只运行下方的第二行。Git 用户在原项目目录运行两行：
 
 **Windows (PowerShell 7)**
 

@@ -143,9 +143,14 @@ class WindowsTests(unittest.TestCase):
         for name in ('../nvim', '.', '', 'bad/name'):
             self.install('-AppName', name, success=False)
         self.install(env=dict(self.env, XDG_DATA_HOME='relative'), success=False)
-        result = self.install('-Force', env=dict(self.env, XDG_CONFIG_HOME=str(ROOT.parent)), success=False)
+        # A ZIP checkout may have any name. Never target a sibling of the real source.
+        source = self.config / 'windvim'
+        source.mkdir()
+        shutil.copyfile(ROOT / 'install.ps1', source / 'install.ps1')
+        shutil.copytree(ROOT / 'scripts', source / 'scripts')
+        result = self.run_ps(source / 'install.ps1', '-Force', '-NoDeps', '-NoPath', success=False)
         self.assertIn('Source is inside', result.stderr)
-        self.assertTrue((ROOT / 'install.ps1').exists())
+        self.assertTrue((source / 'install.ps1').exists())
 
     def test_bad_neovim_does_not_replace_config(self):
         self.install(env=dict(self.env, NVIM_BIN=str(self.base / 'missing.exe')), success=False)
@@ -161,6 +166,57 @@ class WindowsTests(unittest.TestCase):
         result = self.install(env=dict(self.env, NVIM_BIN=str(old_nvim)), success=False)
         self.assertIn('Neovim >= 0.12.0', result.stderr)
         self.assertFalse((self.config / 'windvim').exists())
+
+    def test_double_click_setup_keeps_result_visible(self):
+        setup = self.base / '安装 WindVim.cmd'
+        shutil.copyfile(ROOT / setup.name, setup)
+        for code in (0, 1):
+            (self.base / 'install.cmd').write_text(f'@exit /b {code}\n', encoding='ascii')
+            result = subprocess.run([str(setup)], input=b'\r\n', env=self.env,
+                                    capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertIn('安装完成！' if code == 0 else '安装未完成', result.stdout.decode('utf8'))
+
+    def test_scoop_bootstrap_consent_and_git_order(self):
+        probe = self.base / 'scoop-probe.ps1'
+        probe.write_text(r'''
+$ErrorActionPreference = 'Stop'
+. (Join-Path $env:TEST_ROOT 'scripts/dependencies.ps1')
+function Get-WindVimCompiler { 'compiler.exe' }
+function Get-WindVimNeovim { 'editor.exe' }
+function Get-Command {
+    param($Name, $ErrorAction)
+    if ($Name -eq 'scoop' -and -not $script:ready) { return }
+    if ($Name -in 'git','lazygit' -and -not $script:complete -and
+        -not ($Name -eq 'git' -and $script:git)) { return }
+    'available'
+}
+function Read-Host { $script:asked++; return $script:answer }
+function Install-WindVimScoop { $script:boot++; $script:ready = $true }
+function scoop {
+    $global:LASTEXITCODE = 0
+    $script:calls += "$args"
+    if ("$args" -eq 'install main/git') { $script:git = $true }
+    if ("$args" -eq 'install extras/lazygit') { $script:complete = $true }
+}
+$script:asked = $script:boot = 0
+$script:calls = @()
+foreach ($script:answer in 'N','','maybe','Y') {
+    try { Install-WindVimDependencies ($answer -eq 'Y') }
+    catch { if ($_.Exception.Message -notmatch '已取消|Missing tools') { throw } }
+}
+if ($asked -ne 3 -or $boot -or $calls.Count) { throw 'Unexpected installation or prompt' }
+$script:answer = 'y'
+$result = Install-WindVimDependencies $false
+if ($result.Binary -ne 'editor.exe' -or $boot -ne 1 -or
+    ($calls -join ',') -ne 'install main/git,bucket list,bucket add extras,install extras/lazygit') {
+    throw "Unexpected installation sequence: $calls"
+}
+$script:ready = $false
+$null = Install-WindVimDependencies $false
+if ($asked -ne 4) { throw 'Prompted despite all tools being available' }
+''', encoding='utf-8')
+        self.run_ps(probe, env=dict(self.env, TEST_ROOT=str(ROOT)))
 
     def test_scoop_output_does_not_replace_the_selected_binary(self):
         probe = self.base / 'dependencies.ps1'

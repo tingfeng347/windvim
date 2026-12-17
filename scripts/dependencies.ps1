@@ -11,6 +11,28 @@ function Get-WindVimCompiler {
     }
 }
 
+function Install-WindVimScoop {
+    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw '请关闭管理员窗口，直接双击“安装 WindVim.cmd”，无需以管理员身份运行。'
+    }
+    $installer = Join-Path ([IO.Path]::GetTempPath()) ("windvim-scoop-" + [guid]::NewGuid() + '.ps1')
+    try {
+        Write-Host '正在从 https://get.scoop.sh 下载并安装 Scoop，请稍候…'
+        Invoke-RestMethod -Uri 'https://get.scoop.sh' -OutFile $installer -TimeoutSec 90 -ErrorAction Stop
+        & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -ExecutionPolicy Bypass -File $installer | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Scoop 安装程序退出码 $LASTEXITCODE" }
+    } catch {
+        throw "Scoop 安装失败。请检查网络后重试，或访问 https://scoop.sh/ 查看安装说明。原始错误：$_"
+    } finally {
+        Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+    }
+    $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'User') + ';' + $env:PATH
+    if (-not (Get-Command scoop -ErrorAction SilentlyContinue)) {
+        throw '暂时找不到 Scoop。请重新打开安装窗口后再试。'
+    }
+}
+
 function Install-WindVimDependencies([bool]$NoDeps) {
     $packages = [ordered]@{ git = 'git'; rg = 'ripgrep'; fd = 'fd'; node = 'nodejs-lts' }
     if (-not $env:NVIM_BIN) { $packages['nvim'] = 'neovim' }
@@ -29,8 +51,25 @@ function Install-WindVimDependencies([bool]$NoDeps) {
         $names = @($missing | ForEach-Object {
             if ($_ -eq 'lazygit') { 'extras/lazygit' } else { "main/$($packages[$_])" }
         })
-        if ($NoDeps -or -not (Get-Command scoop -ErrorAction SilentlyContinue)) {
-            throw ("Missing tools: " + ($missing -join ', ') + ". Install Scoop, then run: scoop install " + ($names -join ' '))
+        if ($NoDeps) {
+            throw ("Missing tools: " + ($missing -join ', ') + ". Rerun install.cmd without -NoDeps for guided installation.")
+        }
+        if (-not (Get-Command scoop -ErrorAction SilentlyContinue)) {
+            Write-Host ("电脑还缺少这些工具：" + ($missing -join '、'))
+            Write-Host 'Scoop 可以帮你下载并安装这些工具。它会安装到当前用户目录，并把命令目录加入用户 PATH。'
+            Write-Host '同意后将下载并运行 Scoop 官方安装脚本 (https://get.scoop.sh)，然后继续安装 WindVim。'
+            $answer = Read-Host '是否安装 Scoop 和上述工具？输入 Y 并按回车继续，直接回车或输入 N 取消'
+            if ($answer -notin 'Y','yes') { throw '已取消，未安装 Scoop。以后可以重新打开安装程序。' }
+            Install-WindVimScoop
+        }
+        # Adding a bucket requires Git, which is often absent on ZIP installs.
+        if ('git' -in $missing -and 'lazygit' -in $missing) {
+            & scoop install main/git | Out-Host
+            $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'User') + ';' + $env:PATH
+            if ($LASTEXITCODE -ne 0 -or -not (Get-Command git -ErrorAction SilentlyContinue)) {
+                throw 'Git 安装失败。请检查网络后重新打开安装程序。'
+            }
+            $names = @($names | Where-Object { $_ -ne 'main/git' })
         }
         if ('lazygit' -in $missing -and 'extras' -notin @(& scoop bucket list | Select-Object -ExpandProperty Name)) {
             & scoop bucket add extras | Out-Host

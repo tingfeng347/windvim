@@ -37,7 +37,12 @@ foreach ($target in $targets) {
     if (-not $Force -and (Test-Path -LiteralPath $target)) { throw "Already exists: $target (use -Force to back it up)" }
 }
 # Conflicts are rejected before installing any dependencies.
-$dependencies = Install-WindVimDependencies $NoDeps.IsPresent
+try {
+    $dependencies = Install-WindVimDependencies $NoDeps.IsPresent
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
 $nvim = $dependencies.Binary
 $configBase = Split-Path -Parent $paths.Config
 New-Item -ItemType Directory -Force -Path $configBase | Out-Null

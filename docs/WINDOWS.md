@@ -6,10 +6,19 @@ Windows 复用同一套 Lua 配置和插件锁文件：中文 / English 切换�
 
 ## 安装
 
-建议使用 Windows 11 和 Windows Terminal。先按 [Scoop 官方说明](https://scoop.sh/) 安装 Scoop，再准备 Git 并安装：
+### 第一次安装（无需提前安装 Git 或 Scoop）
+
+1. [下载 WindVim ZIP](https://github.com/tingfeng347/windvim/archive/refs/heads/main.zip)，右键选择“全部解压”，打开解压后的文件夹。
+2. 双击 **安装 WindVim.cmd**（隐藏扩展名时显示“安装 WindVim”）。使用普通用户窗口即可。
+3. 如果屏幕问是否安装 PowerShell，按 **Y** 同意。若出现系统权限提示，请核对软件名称后再确认。
+4. 如果提示缺少 Scoop，先查看列出的工具。输入 **Y** 并按回车，安装器会从 [Scoop 官网](https://scoop.sh/) 下载安装脚本，为当前用户安装 Scoop、更新用户 PATH 并补齐工具。输入 **N** 或直接回车即可取消这一步，已装好的 PowerShell 会保留。已有 Scoop 或所需工具齐全时会跳过这次询问。
+5. 等待“安装完成”提示。打开一个新的终端，输入 `windvim` 并按回车。首次启动请保持联网，等待插件下载完成。
+
+如果窗口提示“安装未完成”，请先查看上方的错误信息。若网络中断，恢复连接后重新双击安装。若提示已存在配置，请先阅读下方的更新说明。保留解压目录以便日后卸载。
+
+### 已有 Git 的用户
 
 ```powershell
-scoop install main/git
 git clone https://github.com/tingfeng347/windvim.git
 cd windvim
 .\install.cmd
@@ -19,11 +28,11 @@ cd windvim
 
 若未找到可用的 `pwsh.exe`，安装入口会询问 `Install the latest stable PowerShell now? [Y,N]`。按 `Y` 后才会调用 WinGet 安装稳定版 `Microsoft.PowerShell`，保留 5.1。按 `N` 或输入流关闭时退出。系统可能另行要求确认权限或协议。安装成功后会重新检测并继续。若缺少 WinGet 或仍未检测到新版，请按 [微软安装说明](https://learn.microsoft.com/zh-cn/powershell/scripting/install/install-powershell-on-windows) 安装，重开终端再运行 `.\install.cmd`。
 
-也可下载源码 ZIP，解压后进入源码目录运行最后一行。`-ExecutionPolicy Bypass` 仅对该进程生效，不修改系统执行策略。
+`-ExecutionPolicy Bypass` 仅对该进程生效，不修改系统执行策略。
 
 安装器通过 Scoop main 仓库补齐 Git、Neovim、ripgrep、fd、Node.js LTS、Tree-sitter CLI 和缺少的 C 编译器（GCC），并检查 `pwsh`、`curl.exe`、`tar.exe`。缺少 lazygit 时会按需添加 Scoop extras 仓库并安装 extras/lazygit。当前锁定的语法插件要求 **Neovim ≥ 0.12.0**。64 位 Neovim 需要匹配架构的编译器，32 位 MinGW 不满足要求。已有旧版 Neovim 时先升级，或用 `NVIM_BIN` 指定合适的可执行文件。
 
-依赖自行准备时用 `-NoDeps`，此时检查 Neovim、Git、rg、fd、Node.js、PowerShell 和 Windows 下载/解包工具；Tree-sitter CLI、编译器和 lazygit 由你管理。没有 Scoop 且工具缺失时，安装器会列出缺失项。
+依赖自行准备时用 `-NoDeps`，此时检查 Neovim、Git、rg、fd、Node.js、PowerShell 和 Windows 下载/解包工具；Tree-sitter CLI、编译器和 lazygit 由你管理。使用此选项时不会询问安装 Scoop。
 
 安装后打开新终端，进入项目目录运行 `windvim`。当前终端可直接运行安装器打印的 `Start now:` 命令。首次启动先显示动态中文首页，再后台下载插件并进入完整界面，需要能访问 GitHub。
 
@@ -58,7 +67,7 @@ cd windvim
 
 ## 更新与卸载
 
-在原源码目录更新：
+通过 ZIP 安装的用户请下载并解压新版，在新目录打开终端，执行下面的第二行即可。通过 Git 安装的用户在原源码目录执行两行：
 
 ```powershell
 git pull --ff-only
