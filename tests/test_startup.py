@@ -1,8 +1,6 @@
 """Exercise first startup through a real terminal with isolated plugin data."""
-import fcntl
 import os
 from pathlib import Path
-import pty
 import re
 import select
 import shutil
@@ -10,14 +8,18 @@ import signal
 import struct
 import subprocess
 import tempfile
-import termios
 import time
 import unittest
+
+if os.name != 'nt':
+    import pty
+    import termios
+    import fcntl
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(shutil.which('nvim'), 'requires nvim')
+@unittest.skipUnless(os.name != 'nt' and shutil.which('nvim'), 'requires POSIX and nvim')
 class StartupTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='windvim-startup-test-')

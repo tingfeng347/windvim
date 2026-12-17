@@ -2,23 +2,25 @@
 import json
 import os
 from pathlib import Path
-import pty
 import select
 import shutil
 import struct
 import subprocess
 import tempfile
-import termios
-import fcntl
 import time
 import unittest
+
+if os.name != 'nt':
+    import pty
+    import termios
+    import fcntl
 
 from test_lazy_lock import LAZY
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(LAZY and shutil.which('nvim'), 'requires nvim and a lazy.nvim checkout')
+@unittest.skipUnless(os.name != 'nt' and LAZY and shutil.which('nvim'), 'requires POSIX, nvim and a lazy.nvim checkout')
 class FirstRunTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='windvim-first-run-')

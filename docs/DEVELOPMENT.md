@@ -4,6 +4,8 @@
 
 ## 本地开发
 
+Windows 原生验证使用 PowerShell 7，`uv run --python 3.11 --with pynvim python -m unittest discover -s tests -v` 运行安装 / 卸载、中文路径与参数、UTF-8 shell、附加 UI 终端及首次安装同进程切换回归。`tests/test_windows_ui.py` 保留真实 Neovim UI 与后台进程，使用本地插件管理器替身隔离网络和插件构建；不将其视为全新网络安装验证。POSIX 伪终端 / 包管理器测试在 Windows 跳过。`nvim --clean --headless -i NONE -l scripts/check.lua` 同样适用。
+
 在项目根目录执行以下命令。配置修改先在独立的测试配置中验证，再按需部署；项目源码和安装目录由安装器复制隔离。
 
 ```bash

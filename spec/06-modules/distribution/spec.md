@@ -1,5 +1,23 @@
 # WindVim 独立项目
 
+## 2026-12-17 · Windows 本机安装验证
+
+- 默认启动器目录独立于配置目录，避免 Windows 忽略路径大小写导致备份配置时同时移走启动器。新增保留启动器测试后，在 Python 3.11 和 pynvim 独立环境中复测，共 62 项，16 项通过，46 项 POSIX 测试跳过。
+- 修正 lazygit 的 Scoop 来源为 extras，缺少该仓库时自动添加。回归测试检查仓库和安装参数。
+- 复用已下载的 Git 仓库并补齐失败的下载，逐项核对正式目录中 41 个仓库的 HEAD 与 lazy-lock.json 一致。加上本地汉化插件，首次安装进程报告 42/42，无失败项。
+- 实际附加 Neovim 0.12 UI，确认从安装页切换至 Catppuccin Mocha 首页，再次启动直接进入首页。使用系统与用户 PATH 验证 windvim.cmd。该结果不覆盖空缓存网络安装、所有语言服务器或 AI 登录。
+
+## 2026-12-16 · Windows 原生支持
+
+规格：有效；实现：代码完成；验收：针对性原生验收通过；本机使用缓存补齐插件后启动通过，全新网络安装仍待复验。基线：`9d2362a`，开始时工作区干净。
+
+- 用户目标：Windows 使用同一套功能与界面。原生 Windows 复用 Lua、插件锁文件、主题、汉化、首页、快捷键与 AI 布局，保留 Bash 安装入口。
+- 新增 PowerShell 7 安装 / 卸载与双入口启动器，默认配置 `%LOCALAPPDATA%/windvim`，data / state 为 `windvim-data`，cache 为 `%TEMP%/windvim`。支持 XDG 与自定义应用名，已有目录默认拒绝，`-Force` 先备份。
+- 安装器按需通过 Scoop 补齐依赖，匹配当前锁文件要求 Neovim ≥ 0.12。`-NoDeps` 只检查核心工具；不管理 AI 凭据。
+- Windows 设置 PowerShell 7 和 UTF-8 shell 参数，首次安装进程跳过不受支持的 SIGTERM 监听。原有终端尺寸、主题、图标、透明度最终受终端字体和外部设置影响。
+- Windows 11 验收：`uv run --python 3.11 --with pynvim python -m unittest discover -s tests -v`，共 61 项，15 项通过，46 项 POSIX 专属跳过。15 项原生相关测试覆盖安装 / 卸载保护与隔离、备份、路径、junction、双启动入口 Unicode 参数、Neovim 版本拒绝、PowerShell UTF-8 与退出码、Scoop 输出干扰、Neovim 后台首次安装、附加 UI 中中文启动首页及同进程加载。`scripts/check.lua` 的 34 个 Lua 文件与 3 个 JSON 文件通过；popup 回归通过；4 个 PowerShell 脚本语法解析与 `git diff --check` 通过。
+- 验收边界：插件管理器替身验证了真实 Neovim UI 与 Windows 后台进程协议、安装后的同进程配置切换；没有据此声称全部插件完成原生 UI 联调。全新 42 插件网络尝试由网络 TLS EOF 与 GitHub 克隆长时间停留影响；后台 Mason 安装还记录 Copilot Windows 安装器的暂存目录 ACL 错误，因此完整网络首次安装结论为“受阻”，不是通过。
+
 规格：有效；实现：代码完成；验收：首次安装本地回归、完整 UI 切换和全新网络下载通过（2026-10-23）；2026-10-22 结果保留为历史。
 
 ## 范围与决定

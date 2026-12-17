@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://www.lazyvim.org/"><img src="https://img.shields.io/badge/Built_with-LazyVim-89b4fa?style=flat-square" alt="Built with LazyVim"></a>
+  <a href="docs/WINDOWS.md"><img src="https://img.shields.io/badge/Windows-Neovim_%E2%89%A50.12-0078D4?style=flat-square" alt="Windows · Neovim ≥ 0.12"></a>
   <a href="https://neovim.io/"><img src="https://img.shields.io/badge/Neovim-%E2%89%A50.11.2-a6e3a1?style=flat-square&amp;logo=neovim" alt="Neovim ≥ 0.11.2"></a>
   <img src="https://img.shields.io/badge/UI-%E4%B8%AD%E6%96%87_%2F_English-94e2d5?style=flat-square" alt="中文 / English">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-cba6f7?style=flat-square" alt="Apache-2.0 License"></a>
@@ -21,7 +22,7 @@
 
 WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 Neovim 配置，面向习惯终端开发、希望使用中文界面并结合 AI 编程工具的用户。沿用 LazyVim 的插件生态、语言支持与快捷键，再加入一套可以直接使用的界面与工作区配置。
 
-默认以独立应用 `windvim` 运行，可以和已有的 Neovim / LazyVim 并存。支持 Linux、macOS，Windows 可通过 WSL 使用。
+默认以独立应用 `windvim` 运行，可以和已有的 Neovim / LazyVim 并存。支持 Linux、macOS 和 Windows 原生运行，也可以在 WSL 中使用。
 
 ## 特性
 
@@ -46,6 +47,22 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 更多界面见[截图集](docs/GALLERY.md)。
 
 ## 安装
+
+### Windows 原生安装
+
+先准备 [Scoop](https://scoop.sh/) 和 Git。在 CMD 或 PowerShell 中运行下面的命令。安装器需要 **PowerShell 7 或更高版本**。如果只有 Windows PowerShell 5.1，按 `Y` 同意通过 WinGet 安装最新稳定版 PowerShell，按 `N` 取消。
+
+```powershell
+git clone https://github.com/tingfeng347/windvim.git
+cd windvim
+.\install.cmd
+# 安装完成后打开新终端
+windvim
+```
+
+安装器通过 Scoop 补齐依赖，Windows 使用 Neovim ≥ 0.12（匹配当前语法插件锁文件）。配置位于 `%LOCALAPPDATA%\windvim`。首次启动需要访问 GitHub。建议在 Windows Terminal 中选择 Nerd Font，并按需调整配色和透明度。完整步骤、选项与卸载见 [Windows 使用说明](docs/WINDOWS.md)。
+
+### Linux / macOS / WSL
 
 > **自动安装依赖**：`./install.sh` 会识别系统并补齐 Neovim、Git、`rsync`、搜索工具与编译工具。Linux 安装系统包时需要 root 或 sudo；macOS 需先安装 Homebrew。平台范围及可选依赖见[使用说明](docs/USAGE.md#准备依赖)。克隆仓库前需要 Git，也可下载源码压缩包。
 
@@ -79,6 +96,8 @@ windvim
 windvim README.md
 ```
 
+在 Windows 上，当前终端可直接运行安装器输出的启动命令。以下 PATH 和启动器选项适用于 Linux、macOS 和 WSL。
+
 安装脚本无法更改已经打开的终端环境；当前终端可先运行 `~/.local/bin/windvim`，或打开新终端后直接运行 `windvim`。Shell 配置修改前会备份，重复安装不会重复添加相同配置。使用 `--no-path` 可跳过自动 PATH 设置。
 
 使用 `--no-launcher` 安装时，执行安装器输出的 `Start:` 命令，其中会包含所选 Neovim 路径和应用名。默认创建的 `windvim` 启动器会自动选择安装时的应用名及下载的 Neovim。自定义 XDG 路径时，启动需使用安装时相同的环境变量；自定义启动器目录则使用该目录中的 `windvim`。使用自定义 `NVIM_BIN` 时，启动时也需保留该变量。
@@ -91,6 +110,15 @@ windvim README.md
 
 在最初克隆的项目目录运行：
 
+**Windows (PowerShell 7)**
+
+```powershell
+git pull --ff-only
+.\install.cmd -Force
+```
+
+**Linux / macOS / WSL**
+
 ```bash
 git pull --ff-only
 ./install.sh --force
@@ -101,6 +129,16 @@ git pull --ff-only
 ## 卸载
 
 先退出 WindVim，在项目源码目录执行：
+
+**Windows (PowerShell 7)**
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File ./uninstall.ps1
+```
+
+默认保留插件数据。若要同时清理插件、缓存和状态，追加 `-Purge`。
+
+**Linux / macOS / WSL**
 
 ```bash
 ./uninstall.sh
