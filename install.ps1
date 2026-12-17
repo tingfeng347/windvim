@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
 Install native Windows WindVim, preserving existing Neovim configurations.
@@ -16,6 +15,16 @@ param(
     [switch]$NoDeps
 )
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Write-Host 'WindVim requires PowerShell 7+. Switching to the install.cmd bootstrap.'
+    if ($AppName -notmatch '^[a-zA-Z0-9][a-zA-Z0-9_-]*$') { throw 'Invalid application name.' }
+    $forward = @('-AppName', $AppName)
+    foreach ($flag in 'Force','NoLauncher','NoPath','NoDeps') {
+        if ($PSBoundParameters[$flag]) { $forward += "-$flag" }
+    }
+    & (Join-Path $PSScriptRoot 'install.cmd') @forward
+    exit $LASTEXITCODE
+}
 if (-not $IsWindows) { throw 'Use install.sh on Linux/macOS.' }
 . (Join-Path $PSScriptRoot 'scripts/windows.ps1')
 . (Join-Path $PSScriptRoot 'scripts/dependencies.ps1')
@@ -52,6 +61,7 @@ try {
         $quotedCompiler = if ($dependencies.Compiler) { $dependencies.Compiler.Replace("'", "''") } else { '' }
         $body = @'
 # WindVim launcher appname=__APPNAME__
+#Requires -Version 7.0
 $previousApp = $env:NVIM_APPNAME
 try {
     $env:NVIM_APPNAME = '__APPNAME__'

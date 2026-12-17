@@ -50,12 +50,12 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 
 ### Windows 原生安装
 
-Windows 原生安装使用 **PowerShell 7**，先准备 [Scoop](https://scoop.sh/) 和 Git，然后执行：
+先准备 [Scoop](https://scoop.sh/) 和 Git。在 CMD 或 PowerShell 中运行下面的命令。安装器需要 **PowerShell 7 或更高版本**。如果只有 Windows PowerShell 5.1，按 `Y` 同意通过 WinGet 安装最新稳定版 PowerShell，按 `N` 取消。
 
 ```powershell
 git clone https://github.com/tingfeng347/windvim.git
 cd windvim
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1
+.\install.cmd
 # 安装完成后打开新终端
 windvim
 ```
@@ -114,7 +114,7 @@ windvim README.md
 
 ```powershell
 git pull --ff-only
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 -Force
+.\install.cmd -Force
 ```
 
 **Linux / macOS / WSL**

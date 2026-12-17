@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 <#
 .SYNOPSIS
 Back up a native WindVim configuration and matching launchers.
@@ -8,6 +7,9 @@ pwsh -NoProfile -File ./uninstall.ps1 -Purge
 [CmdletBinding()]
 param([string]$AppName = 'windvim', [switch]$Purge, [switch]$NoLauncher)
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+    throw 'WindVim requires PowerShell 7+. Run pwsh -File ./uninstall.ps1 or install PowerShell via winget install --id Microsoft.PowerShell --exact --source winget.'
+}
 if (-not $IsWindows) { throw 'Use uninstall.sh on Linux/macOS.' }
 . (Join-Path $PSScriptRoot 'scripts/windows.ps1')
 $paths = Get-WindVimPaths $AppName

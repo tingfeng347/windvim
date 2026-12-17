@@ -6,14 +6,18 @@ Windows 复用同一套 Lua 配置和插件锁文件：中文 / English 切换�
 
 ## 安装
 
-使用 Windows 11、PowerShell 7 和 Windows Terminal。先按 [Scoop 官方说明](https://scoop.sh/) 安装 Scoop，再准备 Git 并安装：
+建议使用 Windows 11 和 Windows Terminal。先按 [Scoop 官方说明](https://scoop.sh/) 安装 Scoop，再准备 Git 并安装：
 
 ```powershell
 scoop install main/git
 git clone https://github.com/tingfeng347/windvim.git
 cd windvim
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1
+.\install.cmd
 ```
+
+可从 CMD、Windows PowerShell 5.1 或 PowerShell 7 运行 `.\install.cmd`。已有 PowerShell 7 或更高版本时直接复用。5.1 仅可用来启动安装入口，WindVim 的安装逻辑、启动器和内置终端使用新版 PowerShell。
+
+若未找到可用的 `pwsh.exe`，安装入口会询问 `Install the latest stable PowerShell now? [Y,N]`。按 `Y` 后才会调用 WinGet 安装稳定版 `Microsoft.PowerShell`，保留 5.1。按 `N` 或输入流关闭时退出。系统可能另行要求确认权限或协议。安装成功后会重新检测并继续。若缺少 WinGet 或仍未检测到新版，请按 [微软安装说明](https://learn.microsoft.com/zh-cn/powershell/scripting/install/install-powershell-on-windows) 安装，重开终端再运行 `.\install.cmd`。
 
 也可下载源码 ZIP，解压后进入源码目录运行最后一行。`-ExecutionPolicy Bypass` 仅对该进程生效，不修改系统执行策略。
 
@@ -58,7 +62,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1
 
 ```powershell
 git pull --ff-only
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 -Force
+.\install.cmd -Force
 ```
 
 退出 WindVim 后卸载：

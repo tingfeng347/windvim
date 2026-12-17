@@ -37,6 +37,44 @@ class WindowsTests(unittest.TestCase):
     def install(self, *args, **kwargs):
         return self.run_ps(ROOT / 'install.ps1', '-NoDeps', '-NoPath', *args, **kwargs)
 
+    def test_cmd_reuses_pwsh_and_forwards_options(self):
+        result = subprocess.run([str(ROOT / 'install.cmd'), '-NoPath', '-NoDeps', '-NoLauncher',
+                                 '-AppName', 'cmd-test'], env=self.env, capture_output=True,
+                                input=b'N\r\n', timeout=40)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.config / 'cmd-test/init.lua').is_file())
+        self.assertFalse(self.bin.exists())
+
+    def test_cmd_only_invokes_winget_after_consent(self):
+        # Never call the real package manager, even if the machine has WinGet.
+        script = self.base / 'install.cmd'
+        source = (ROOT / 'install.cmd').read_text(encoding='ascii')
+        source = source.replace('pwsh.exe', 'missing-pwsh.exe')
+        source = source.replace('winget.exe', 'mock-winget.cmd').replace(
+            '"%WINDVIM_WINGET%" install', 'call "%WINDVIM_WINGET%" install')
+        script.write_text(source, encoding='ascii')
+        marker = self.base / 'winget-args.txt'
+        mock = self.base / 'mock-winget.cmd'
+        mock.write_text('@echo off\necho %*>"%~dp0winget-args.txt"\nexit /b 1\n', encoding='ascii')
+        env = dict(self.env, PATH=str(self.base), PROGRAMFILES=str(self.base))
+        for answer in (b'N\r\n', b'', b'Y\r\n'):
+            result = subprocess.run([str(script)], input=answer, env=env, capture_output=True, timeout=15)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'Install the latest stable PowerShell', result.stdout)
+            self.assertEqual(marker.exists(), answer.startswith(b'Y'), result.stdout + result.stderr)
+        self.assertEqual(marker.read_text().strip(), 'install --id Microsoft.PowerShell --exact --source winget')
+        self.assertFalse((self.config / 'windvim').exists())
+        # Model the new executable becoming available after a successful install.
+        mock.write_text('@echo off\nset "PATH=%REAL_PWSH_DIR%;%PATH%"\nexit /b 0\n', encoding='ascii')
+        env['REAL_PWSH_DIR'] = str(Path(shutil.which('pwsh')).parent)
+        script.write_text(source.replace('call :findPwsh', 'set "WINDVIM_PWSH="', 1)
+                          .replace('missing-pwsh.exe', 'pwsh.exe'), encoding='ascii')
+        (self.base / 'install.ps1').write_text('Write-Host "resumed $args"', encoding='ascii')
+        result = subprocess.run([str(script), '-NoPath'], input=b'Y\r\n', env=env,
+                                capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(b'resumed -NoPath', result.stdout)
+
     def test_install_native_paths_and_both_launchers_forward_arguments(self):
         self.install()
         target = self.config / 'windvim'

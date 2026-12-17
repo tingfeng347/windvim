@@ -50,12 +50,12 @@ See the [gallery](docs/GALLERY.en.md) for more views.
 
 ### Windows (native)
 
-For native Windows, use **PowerShell 7** with [Scoop](https://scoop.sh/) and Git available:
+Prepare [Scoop](https://scoop.sh/) and Git, then run these commands from CMD or PowerShell. WindVim requires **PowerShell 7 or later**. If only Windows PowerShell 5.1 is available, press `Y` to install the latest stable PowerShell via WinGet or `N` to cancel.
 
 ```powershell
 git clone https://github.com/tingfeng347/windvim.git
 cd windvim
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1
+.\install.cmd
 # Open a new terminal after installation
 windvim
 ```
@@ -114,7 +114,7 @@ Run in your original clone:
 
 ```powershell
 git pull --ff-only
-pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 -Force
+.\install.cmd -Force
 ```
 
 **Linux / macOS / WSL**
