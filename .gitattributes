@@ -1,0 +1,2 @@
+# Keep CRLF in source ZIPs too. cmd.exe can skip commands in LF-only batch files.
+*.cmd -text whitespace=cr-at-eol

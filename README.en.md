@@ -50,7 +50,14 @@ See the [gallery](docs/GALLERY.en.md) for more views.
 
 ### Windows (native)
 
-Prepare [Scoop](https://scoop.sh/) and Git, then run these commands from CMD or PowerShell. WindVim requires **PowerShell 7 or later**. If only Windows PowerShell 5.1 is available, press `Y` to install the latest stable PowerShell via WinGet or `N` to cancel.
+**No need to install Git or Scoop first.**
+
+1. [Download the ZIP](https://github.com/tingfeng347/windvim/archive/refs/heads/main.zip) and choose **Extract All**.
+2. Open the extracted folder and double-click **安装 WindVim.cmd** as a regular user.
+3. If PowerShell 7 or Scoop is missing, the installer asks before installing each one. Press **Y** to agree or **N** to cancel. For the Scoop prompt, press Enter to confirm. Scoop installs missing tools for your account.
+4. When setup finishes, open a new terminal and run `windvim`.
+
+If you already have Git, you can also run these commands in CMD or PowerShell:
 
 ```powershell
 git clone https://github.com/tingfeng347/windvim.git
@@ -108,7 +115,7 @@ Installation runs up to three automatic attempts. If it still fails, the homepag
 
 ## Update
 
-Run in your original clone:
+For a Windows ZIP installation, download and extract the new ZIP and run only the second line in that folder. For Git installations, run both lines in the original clone.
 
 **Windows (PowerShell 7)**
 
