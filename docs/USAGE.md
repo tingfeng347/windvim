@@ -2,7 +2,7 @@
 
 [返回首页](../README.md)
 
-支持 Linux、macOS；Windows 可使用 WSL。项目开源于 [tingfeng347/windvim](https://github.com/tingfeng347/windvim)，可以克隆仓库、下载 GitHub 源码包，或使用本地源码安装。**不依赖 dotfiles 仓库。**
+支持 Linux、macOS、Windows 原生及 WSL。Windows 原生步骤见 [Windows 使用说明](WINDOWS.md)；下文 Bash 命令适用于 Linux / macOS / WSL。项目开源于 [tingfeng347/windvim](https://github.com/tingfeng347/windvim)，可以克隆仓库、下载 GitHub 源码包，或使用本地源码安装。**不依赖 dotfiles 仓库。**
 
 ## 准备依赖
 

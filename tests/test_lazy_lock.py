@@ -17,7 +17,7 @@ LAZY = next((p for p in [Path(os.environ.get('WINDVIM_TEST_LAZY', '/nonexistent'
              if (p / 'lua/lazy/manage/lock.lua').is_file()), None)
 
 
-@unittest.skipUnless(LAZY and shutil.which('nvim') and shutil.which('git'),
+@unittest.skipUnless(os.name != 'nt' and LAZY and shutil.which('nvim') and shutil.which('git'),
                      'requires Neovim, Git and a lazy.nvim checkout (WINDVIM_TEST_LAZY)')
 class LazyLockTests(unittest.TestCase):
     def setUp(self):

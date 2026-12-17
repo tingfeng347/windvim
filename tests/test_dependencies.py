@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = 'git rsync curl rg fd cc make unzip tar gzip sha256sum'
 
 
+@unittest.skipIf(os.name == 'nt', 'POSIX package-manager fixtures; native coverage in test_windows.py')
 class DependencyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='windvim-deps-test-')

@@ -58,20 +58,23 @@ timer:start(
 )
 
 -- SIGTERM must also stop lazy.nvim's running Git/build subprocesses.
-local signal = assert(vim.uv.new_signal())
-signal:start(
-  "sigterm",
-  vim.schedule_wrap(function()
-    local processes = package.loaded["lazy.manage.process"]
-    if processes then
-      processes.abort()
-      vim.wait(1500, function()
-        return next(processes.running) == nil
-      end, 50)
-    end
-    vim.cmd("cquit 1")
-  end)
-)
+-- Windows does not support watching SIGTERM; jobstop terminates the job there.
+local signal = vim.fn.has("win32") == 0 and assert(vim.uv.new_signal()) or nil
+if signal then
+  signal:start(
+    "sigterm",
+    vim.schedule_wrap(function()
+      local processes = package.loaded["lazy.manage.process"]
+      if processes then
+        processes.abort()
+        vim.wait(1500, function()
+          return next(processes.running) == nil
+        end, 50)
+      end
+      vim.cmd("cquit 1")
+    end)
+  )
+end
 
 local ok, err = xpcall(function()
   require("config.lazy")
@@ -106,8 +109,10 @@ end, debug.traceback)
 reporting = false
 timer:stop()
 timer:close()
-signal:stop()
-signal:close()
+if signal then
+  signal:stop()
+  signal:close()
+end
 if not ok then
   local value = progress()
   for _, name in ipairs(value.builds) do

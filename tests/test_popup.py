@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NVIM = os.environ.get("NVIM_BIN", "nvim")
+NVIM = shutil.which(os.environ.get("NVIM_BIN", "nvim")) or "nvim"
 
 
 @unittest.skipUnless(shutil.which(NVIM), "Neovim is required")
