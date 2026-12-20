@@ -150,7 +150,7 @@ WINDVIM_ANIMATION=0 windvim
 
 启动后运行 `:LazyHealth` 和 `:checkhealth` 查看依赖情况。插件版本由 `lazy-lock.json` 记录；需要恢复锁定版本时运行 `:Lazy restore`。
 
-Copilot 需要单独通过 `:Copilot auth` 登录。Sidekick 的 Codex、Claude 等 CLI 需各自安装并登录，查看 `:checkhealth sidekick`。未配置 AI 账号时，文件编辑、导航和汉化功能仍可使用。当前 Avante 声明只在检测到 Copilot 凭据时启用；AI 服务与其订阅不包含在项目中。
+Copilot 需要单独通过 `:Copilot auth` 登录。Sidekick 的 Codex、Claude 等 CLI 需各自安装并登录，查看 `:checkhealth sidekick`。未配置 AI 账号时，文件编辑、导航和汉化功能仍可使用。AI 服务与其订阅不包含在项目中。
 
 ## 常用操作
 
