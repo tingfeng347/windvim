@@ -77,7 +77,9 @@ install_neovim_binary() (
     esac
     mkdir -p "$TOOLS_DIR"
     work="$(mktemp -d "$TOOLS_DIR/.neovim-download.XXXXXX")"
-    trap 'rm -rf "$work"' EXIT
+    # Bash 3.2 unwinds function locals before the EXIT trap on failure.
+    # Capture the quoted path now, while it still belongs to this download.
+    trap "rm -rf -- $(printf '%q' "$work")" EXIT
     printf 'Downloading official Neovim v0.11.5 (%s)...\n' "$asset"
     curl --fail --location --retry 3 --connect-timeout 15 \
         "https://github.com/neovim/neovim/releases/download/v0.11.5/$asset.tar.gz" -o "$work/nvim.tar.gz" \
