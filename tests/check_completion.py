@@ -1,0 +1,74 @@
+"""Run with installed WindVim plugins: uv run --with pynvim python tests/check_completion.py."""
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import time
+
+import pynvim
+
+
+def wait_for(predicate, message):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.02)
+    raise AssertionError(message)
+
+
+root = Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory() as tmp:
+    config = Path(tmp) / "windvim"
+    config.mkdir()
+    for name in ("lua", "local-plugins"):
+        shutil.copytree(root / name, config / name)
+    for name in ("init.lua", "lazyvim.json", "lazy-lock.json"):
+        shutil.copy(root / name, config)
+    os.environ.update(XDG_CONFIG_HOME=tmp, NVIM_APPNAME="windvim")
+    disable_checker = ('lua vim.api.nvim_create_autocmd("User", {pattern="LazyDone", once=true, '
+                       'callback=function() require("lazy.core.config").options.checker.enabled=false end})')
+    nvim = pynvim.attach("child", argv=["nvim", "--embed", "-i", "NONE", "--cmd", disable_checker])
+    nvim.ui_attach(110, 34, rgb=True)
+    try:
+        time.sleep(0.35)
+        sample = Path(tmp) / "sample.lua"
+        sample.write_text("local n = 1\n")
+        nvim.command("edit " + nvim.funcs.fnameescape(str(sample)))
+        time.sleep(0.4)
+        nvim.input("o")
+        wait_for(lambda: nvim.funcs.mode() == "i", "insert mode unavailable")
+        nvim.input("w")
+        time.sleep(0.15)
+        nvim.input("h")
+        wait_for(lambda: nvim.exec_lua("local b=require('blink.cmp'); return b.is_menu_visible() "
+                                       "and (b.get_selected_item() or {}).label == 'while'"), "while not selected")
+        nvim.input("<Tab>")
+        wait_for(lambda: nvim.current.buffer[1] == "while true do", "Tab did not accept the selected snippet")
+        wait_for(lambda: nvim.funcs.mode() == "s", "snippet placeholder not selected")
+        nvim.input("<Tab>")
+        wait_for(lambda: nvim.current.window.cursor[0] == 3, "Tab did not advance the snippet")
+        nvim.input("<Esc>Go")
+        wait_for(lambda: nvim.funcs.mode() == "i" and nvim.current.window.cursor[0] == 5, "new line unavailable")
+        nvim.input("<Tab>")
+        wait_for(lambda: nvim.current.line.isspace(), "plain Tab did not indent")
+        nvim.input("<Esc>:")
+        wait_for(lambda: nvim.exec_lua("return vim.g.ui_cmdline_pos ~= nil"), "Noice command line unavailable")
+        nvim.input("e")
+        wait_for(lambda: nvim.exec_lua("""
+            local menu = require("blink.cmp.completion.windows.menu")
+            local pos = vim.g.ui_cmdline_pos
+            return pos and require("blink.cmp").is_menu_visible()
+                and vim.api.nvim_win_get_position(menu.win.id)[1] > pos[1]
+        """), "completion menu did not open below the command line")
+        nvim.input("<Esc>")
+        wait_for(lambda: nvim.funcs.mode() == "n", "command line did not close")
+        messages = nvim.command_output("messages")
+        assert "cmdline_position Unexpected field" not in " ".join(messages.split()), messages
+        print("PASS: Tab accepts, advances and indents; command-line menu opens below Noice without warnings")
+    finally:
+        try:
+            nvim.command("qa!")
+        except EOFError:
+            pass
+        nvim.close()

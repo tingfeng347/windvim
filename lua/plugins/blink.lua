@@ -2,6 +2,17 @@ return {
   {
     "saghen/blink.cmp",
     opts = function(_, opts)
+      -- Keep LazyVim's Enter preset and Tab fallbacks outside the menu.
+      opts.keymap = opts.keymap or {}
+      opts.keymap["<Tab>"] = {
+        function(cmp)
+          return cmp.is_menu_visible() and cmp.select_and_accept()
+        end,
+        "snippet_forward",
+        LazyVim.cmp.map({ "ai_nes", "ai_accept" }),
+        "fallback",
+      }
+
       opts.completion = opts.completion or {}
       opts.completion.menu = opts.completion.menu or {}
 
@@ -18,10 +29,6 @@ return {
       end
 
       opts.completion.menu.cmdline_position = below_cmdline
-      opts.cmdline = opts.cmdline or {}
-      opts.cmdline.completion = opts.cmdline.completion or {}
-      opts.cmdline.completion.menu = opts.cmdline.completion.menu or {}
-      opts.cmdline.completion.menu.cmdline_position = below_cmdline
     end,
   },
 }

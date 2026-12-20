@@ -162,6 +162,12 @@ local completion_popup_highlights = {
   BlinkCmpMenu = { fg = "#9399B3", bg = "NONE" },
   BlinkCmpMenuBorder = { fg = "#B8BDC7", bg = "NONE" },
   BlinkCmpMenuSelection = { bg = "#45475B", bold = true },
+  -- Catppuccin links matched text and metadata to the opaque native Pmenu.
+  -- Set foregrounds only so both normal and selected rows keep a single fill.
+  BlinkCmpLabelMatch = { fg = "#CDD6F4", bold = true },
+  BlinkCmpLabelDetail = { fg = "#9399B3" },
+  BlinkCmpLabelDescription = { fg = "#9399B3" },
+  BlinkCmpSource = { fg = "#9399B3" },
   BlinkCmpScrollBarGutter = { bg = "NONE" },
   BlinkCmpScrollBarThumb = { bg = "#585B70" },
   BlinkCmpDoc = { fg = "#CDD6F4", bg = "NONE" },
