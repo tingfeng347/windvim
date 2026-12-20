@@ -77,6 +77,8 @@ function M.setup(i18n)
     end)
   end)
 
+  require("lazyvim_i18n.prompts").setup(hooks, i18n)
+
   hooks.watch("snacks.notifier", function(notifier)
     local notifications = require("lazyvim_i18n.notifications")
     hooks.wrap(notifier, "notify", function(original)

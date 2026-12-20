@@ -9,6 +9,7 @@
 - `:LazyVimLanguage en`：英文。
 - `:LazyVimLanguage toggle`：切换。
 - `:LazyVimLanguage`：查看当前语言。
+- 右键选择「鼠标教程」或 `Mouse Tutorial`，也可执行 `:help windvim-mouse`。切换界面语言时，已打开的教程同步切换。按 `q` 返回。Neovim 自带的 `:help` 和 `:help disable-mouse` 保持原样。
 
 重启独立配置 `windvim` 后生效。已打开的 Lazy、which-key、Snacks 选择器和启动页在切换时刷新。
 
@@ -29,6 +30,8 @@ NVIM_APPNAME=windvim LAZYVIM_LANGUAGE=en nvim
 | which-key | 分组、已收录的快捷键说明、内置移动/窗口/折叠/文本对象及寄存器/标记固定说明、关闭/返回/滚动底栏 |
 | lazy.nvim | 顶部按钮、列表分区、数量、上游变更提醒、更新状态、帮助页、性能分析和调试说明 |
 | Snacks Picker / Explorer | 文件、搜索、缓冲区、LSP 调用层级、GitHub 等选择器标题；快捷键列表的说明栏；which-key 中的文件浏览器局部操作说明；结果标题和预览占位标题 |
+| 确认框、输入框和选择框 | 保存、替换、文件和 Git 操作、代码操作、会话及工具选择，保留按键、文件路径和输入内容 |
+| 原生右键菜单 | 检查、剪切、复制、粘贴、删除、全选、[鼠标教程](help/zh/doc/help-zh.txt) / [Mouse Tutorial](help/en/doc/help-en.txt)及链接、定义和诊断选项 |
 | 右上角通知 | Snacks 开关、格式化状态、选择器、终端、Tree-sitter、Mason 和 Sidekick 的常见消息，含 Noice 转发的通知 |
 | Snacks Dashboard | 常用菜单项及当前 WindVim 启动统计文案；原先写死的中文也能切回英文 |
 
@@ -68,6 +71,8 @@ return {
 ## 实现与维护
 
 - `dictionary.lua`：界面词典、有限的数量/目录后缀模板、未命中回退。
+- `popup.lua` 在 Neovim 判断右键菜单可用项后显示对应中文，切换回英文或卸载时恢复原项。
+- `prompts.lua` 在 Noice 和 Snacks 的显示层翻译已识别的提示，保留原始选项值和回调序号。
 - `notifications.lua` 根据通知来源和完整消息模板翻译，开关名称复用快捷键词典。
 - `adapters.lua`：限定在各插件的 UI 渲染入口，切换时从原文重新渲染；中文宽度按显示单元计算，高亮仍按字节定位。
 - `hooks.lua`：仅观察列明的 Lua 模块加载并安装适配，不提前加载弹窗；卸载时恢复原方法及继承关系。
@@ -80,6 +85,8 @@ return {
 ```sh
 cd /path/to/windvim
 uv run --with pynvim --with pillow python local-plugins/lazyvim-i18n.nvim/tests/run.py
+uv run --with pynvim python tests/check_context_menu.py
+uv run --with pynvim python tests/check_save_confirm.py
 ```
 
 测试使用临时语言状态文件，附加真实 Neovim UI，覆盖中英切换、保存恢复、原文保护、窄屏标题、卸载恢复、面板、通知正文及通知历史标题。截图保存在 Git 忽略的 `.tests/i18n/`。测试自动探测 JetBrains Maple Mono / Noto Sans CJK / macOS PingFang 或 STHeiti；也可用 `I18N_TEST_FONT=/path/to/font.ttf` 指定字体。用 `I18N_SCREENSHOT_DIR=/path/to/output` 指定截图输出目录。
