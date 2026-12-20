@@ -19,6 +19,7 @@ font_candidates = [
     "/usr/share/fonts/TTF/JetBrains-Maple-Mono-NF-XX-XX/JetBrainsMapleMono-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/STHeiti Medium.ttc",
 ]
 font_path = next((path for path in font_candidates if path and Path(path).is_file()), None)
 if not font_path:

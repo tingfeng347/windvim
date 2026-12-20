@@ -64,6 +64,10 @@ vim.defer_fn(function()
     render:diagnostic(diag)
     eq("有可用更新", render._diagnostics[#render._diagnostics].message)
     eq("updates available", diag.message)
+    render:diagnostic({ message = "Breaking Changes", severity = vim.diagnostic.severity.WARN })
+    local warning = render._diagnostics[#render._diagnostics]
+    eq("上游标记的破坏性变更", warning.message)
+    eq(vim.diagnostic.severity.WARN, warning.severity)
     for _, width in ipairs({ 50, 80, 140 }) do
       vim.o.columns = width
       vim.o.lines = 45
@@ -78,6 +82,13 @@ vim.defer_fn(function()
     vim.wait(100)
     contains(buffer(lazy.view.buf), "插件快捷键")
     contains(buffer(lazy.view.buf), "安装缺失的插件")
+    vim.cmd("Lazy profile")
+    vim.wait(100)
+    contains(buffer(lazy.view.buf), "耗时排序")
+    vim.cmd("Lazy debug")
+    vim.wait(100)
+    contains(buffer(lazy.view.buf), "延迟加载处理器")
+    vim.cmd("Lazy help")
     vim.cmd("LazyVimLanguage en")
     vim.wait(100)
     contains(buffer(lazy.view.buf), "Keyboard Shortcuts")
@@ -215,6 +226,71 @@ vim.defer_fn(function()
     contains(buffer(maps.list.win.buf), "搜索选中文本或光标下单词")
     maps:close()
 
+    -- Use the actual Noice -> Snacks route and inspect visible notification buffers.
+    local function popup(text)
+      return vim.wait(1500, function()
+        for _, win in ipairs(vim.api.nvim_list_wins()) do
+          local buf = vim.api.nvim_win_get_buf(win)
+          if vim.bo[buf].filetype == "snacks_notif" and buffer(buf):find(text, 1, true) then
+            return true
+          end
+        end
+      end)
+    end
+    local toggle = vim.fn.maparg("<leader>uw", "n", false, true).callback
+    local wrapped = vim.wo.wrap
+    toggle()
+    LazyVim.format.info()
+    vim.cmd("LazyVimLanguage")
+    assert(popup((wrapped and "已禁用" or "已启用") .. " **自动换行**"))
+    assert(vim.tbl_contains(Snacks.notifier.get_history(), function(n)
+      return n.title == "自动换行"
+    end, { predicate = true }))
+    assert(popup("当前缓冲区 **继承全局设置**"))
+    assert(popup("当前界面语言为简体中文"))
+    snapshot("notifications-zh")
+    Snacks.notifier.hide()
+    local translate = require("lazyvim_i18n.notifications").translate
+    for _, t in pairs(Snacks.toggle.toggles) do
+      local name = t.opts.name
+      local title, body = translate(name, "Enabled **" .. name .. "**", i18n.translate)
+      assert(title ~= name, "untranslated toggle: " .. name)
+      eq("已启用 **" .. title .. "**", body)
+    end
+    local cases = {
+      {
+        "Messages",
+        "[nvim-treesitter]: All parsers are up-to-date",
+        "[nvim-treesitter]: 所有解析器均已是最新版本",
+      },
+      { "Snacks Picker", "No results found for `files`", "`files` 没有匹配结果" },
+      { "mason.nvim", "lua-language-server was successfully installed.", "已安装 lua-language-server。" },
+      {
+        "mason-lspconfig.nvim",
+        "[mason-lspconfig.nvim] installing lua_ls",
+        "[mason-lspconfig.nvim] 正在安装 lua_ls",
+      },
+      { "Sidekick", "Attached to `codex`", "已连接到 `codex`" },
+      { "Unknown", "No results", "No results" },
+      { "Error", "E42: /tmp/Wrap.lua: No results", "E42: /tmp/Wrap.lua: No results" },
+    }
+    for _, case in ipairs(cases) do
+      local _, body = translate(case[1], case[2], i18n.translate)
+      eq(case[3], body)
+    end
+    local opts = { title = "Snacks Picker", id = "windvim-i18n-test" }
+    eq(opts.id, Snacks.notifier.notify("No results", vim.log.levels.WARN, opts))
+    eq("Snacks Picker", opts.title)
+    eq(nil, opts.msg)
+    assert(popup("没有匹配结果"))
+    Snacks.notifier.hide()
+    i18n.set_locale("en")
+    toggle()
+    eq(wrapped, vim.wo.wrap)
+    assert(popup((wrapped and "Enabled" or "Disabled") .. " **Wrap**"))
+    Snacks.notifier.hide()
+    i18n.set_locale("zh_CN")
+
     local dashboard = require("snacks.dashboard")
     Snacks.dashboard.open()
     vim.wait(100)
@@ -313,7 +389,11 @@ vim.defer_fn(function()
 
     local source = require("snacks.picker.source.vim")
     local adapted_keymap_format, adapted_keymap_source = format.keymap, source.keymaps
+    local translated_notify = Snacks.notifier.notify
     i18n.teardown()
+    assert(translated_notify ~= Snacks.notifier.notify)
+    Snacks.notifier.notify("No results", vim.log.levels.INFO, { title = "Snacks Picker" })
+    assert(popup("No results"))
     assert(format.keymap ~= adapted_keymap_format, "keymap formatter wrapper was not removed")
     assert(source.keymaps ~= adapted_keymap_source, "keymap source wrapper was not removed")
     for _, entry in ipairs(source.keymaps(maps.opts)) do

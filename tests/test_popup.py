@@ -17,6 +17,18 @@ class PopupTest(unittest.TestCase):
     def test_native_popup_stays_opaque_after_theme_and_window_events(self):
         script = r'''
 vim.o.pumblend = 10 -- LazyVim's default
+local labels = {
+  BlinkCmpLabelMatch = "PmenuMatch",
+  BlinkCmpLabelDetail = "PmenuExtra",
+  BlinkCmpLabelDescription = "PmenuExtra",
+  BlinkCmpSource = "PmenuExtra",
+}
+local function link_labels()
+  for name, target in pairs(labels) do
+    vim.api.nvim_set_hl(0, name, { link = target })
+  end
+end
+link_labels()
 dofile("lua/plugins/transparent.lua")
 local function check()
   local menu = vim.api.nvim_get_hl(0, { name = "Pmenu", link = false })
@@ -29,17 +41,41 @@ local function check()
   end
   assert(not vim.api.nvim_get_hl(0, {name="Normal", link=false}).bg,
     "editor background must remain transparent")
-  assert(not vim.api.nvim_get_hl(0, {name="BlinkCmpMenu", link=false}).bg,
-    "completion appearance must remain unchanged")
+  for _, name in ipairs({"BlinkCmpMenu", "BlinkCmpDoc", "BlinkCmpMenuBorder", "BlinkCmpDocBorder"}) do
+    assert(not vim.api.nvim_get_hl(0, {name=name, link=false}).bg, name .. " must stay transparent")
+  end
+  for name, target in pairs(labels) do
+    assert(not vim.api.nvim_get_hl(0, {name=name, link=false}).bg, name .. " must inherit the row background")
+    assert(vim.api.nvim_get_hl(0, {name=target, link=false}).bg, target .. " must stay opaque")
+  end
+  assert(vim.api.nvim_get_hl(0, {name="BlinkCmpMenuSelection", link=false}).bg == 0x45475B)
 end
 check()
 for _, theme in ipairs({"habamax", "default"}) do
   vim.cmd.colorscheme(theme)
   check()
 end
+link_labels()
+vim.api.nvim_exec_autocmds("User", { pattern = "BlinkCmpMenuOpen" })
+check()
 vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy" })
 vim.api.nvim_exec_autocmds("WinNew", {})
 vim.wait(100, function() return false end)
+check()
+local getcompletion, scans = vim.fn.getcompletion, 0
+vim.fn.getcompletion = function(prefix, ...)
+  if prefix == "lualine_" then scans = scans + 1 end
+  return getcompletion(prefix, ...)
+end
+for _ = 1, 4 do vim.api.nvim_exec_autocmds("WinNew", {}) end
+vim.wait(30, function() return false end)
+assert(scans == 1, "expected a single transparency refresh, got " .. scans)
+for _, event in ipairs({"BufEnter", "WinEnter", "VimResized"}) do
+  vim.api.nvim_exec_autocmds(event, {})
+end
+vim.wait(150, function() return false end)
+assert(scans == 2, "expected one additional statusline scan, got " .. scans)
+vim.fn.getcompletion = getcompletion
 check()
 print("PASS: context menu opaque after theme/window events; editor and Blink remain transparent")
 '''

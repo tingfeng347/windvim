@@ -75,9 +75,16 @@ printf '%s\n' 'return { setup = function() end }' > "$target/lua/lazy/init.lua"
             self.assertIn('正在准备 WindVim'.encode(), text,
                           'First download left a blank terminal without any startup progress')
         finally:
-            os.killpg(child.pid, signal.SIGTERM)
-            child.wait(timeout=5)
-            os.close(master)
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+                try:
+                    child.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    # Only the test's private session and simulated slow Git.
+                    os.killpg(child.pid, signal.SIGKILL)
+                    child.wait(timeout=5)
+            finally:
+                os.close(master)
 
     def test_timeout_exits_and_logs_instead_of_waiting_forever(self):
         self.fake_git('exec sleep 30')

@@ -34,7 +34,13 @@ function M.setup(i18n)
     local ui_highlights = { LazyH2 = true, LazyButton = true, LazyButtonActive = true, Title = true }
     hooks.wrap(render, "append", function(original)
       return function(self, text, hl, opts)
-        if ui_highlights[hl] or self.view.state.mode == "help" then
+        local mode = self.view.state.mode
+        if
+          ui_highlights[hl]
+          or mode == "help"
+          or (mode == "profile" and not hl)
+          or (mode == "debug" and hl == "LazyComment")
+        then
           text = tr(text, "lazy")
         elseif hl == "LazyComment" and text:match("^%d+ plugins$") then
           text = tr(text, "lazy")
@@ -67,6 +73,24 @@ function M.setup(i18n)
       return function(self)
         self.wrap = vim.api.nvim_win_get_width(self.view.win)
         return original(self)
+      end
+    end)
+  end)
+
+  require("lazyvim_i18n.prompts").setup(hooks, i18n)
+
+  hooks.watch("snacks.notifier", function(notifier)
+    local notifications = require("lazyvim_i18n.notifications")
+    hooks.wrap(notifier, "notify", function(original)
+      return function(msg, level, opts)
+        if i18n.get_locale() == "zh_CN" and type(msg) == "string" and opts and opts.title then
+          local title, body = notifications.translate(opts.title, msg, tr)
+          if title ~= opts.title or body ~= msg then
+            opts = vim.tbl_extend("force", {}, opts, { title = title, msg = body })
+            msg = body
+          end
+        end
+        return original(msg, level, opts)
       end
     end)
   end)

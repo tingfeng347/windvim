@@ -1,0 +1,45 @@
+*windvim-mouse*    WindVim Mouse Tutorial
+
+Opening this page leaves your mouse settings unchanged. Press q to return
+to your file.
+
+Using the mouse ~
+  Left-click    Move the cursor. Hold the button and drag to select text.
+  Scroll        Scroll the window under the pointer.
+  Right-click   Open the menu. Inside a selection you can copy, cut or delete.
+  Inspect       Check syntax highlighting at the cursor. Esc closes the menu.
+
+Try selecting a few words, then right-click inside the selection and choose
+Copy. Right-click at the destination and choose Paste. Press Esc, then u to
+undo the paste.
+
+Changing mouse behavior ~
+  Press Esc, type a command and press Enter. Changes last for this session.
+
+  :set mousemodel=extend        Extend the selection with the right button.
+  :set mousemodel=popup_setpos  Restore the context menu at the click position.
+  :set mouse=                   Let the terminal handle the mouse.
+  :set mouse=a                  Restore WindVim mouse support.
+  :set mouse? mousemodel?       Show the current settings.
+
+  If the menu is unavailable, type :set mouse=a using the keyboard. If you
+  changed the right button too, run :set mousemodel=popup_setpos afterwards.
+
+Saving your preference ~
+  To extend selections with the right button on every startup, add this line
+  to lua/config/options.lua and restart. Remove it to restore the default. >lua
+
+    vim.opt.mousemodel = "extend"
+<
+  Use :echo stdpath('config') to find your configuration directory.
+
+More help ~
+  :help windvim-mouse    Open this guide in the current interface language.
+  :help disable-mouse    Read Neovim's original instructions.
+  :help 'mouse'          Check which modes accept mouse input.
+  :help 'mousemodel'     See how the right button works.
+
+Based on Neovim's |default-mouse|. WindVim uses mouse=a, so entering the
+command line alone does not disable the mouse.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

@@ -6,7 +6,7 @@
 
 接入当前 Neovim 独立配置（WindVim 默认 `NVIM_APPNAME=windvim`；提取前为 `lazyvim`）。本地插件放在 `local-plugins/lazyvim-i18n.nvim`，由单个 `lua/plugins/i18n.lua` 入口加载。默认中文，状态按本配置的 `stdpath("state")` 保存；可通过命令和 `<leader>uH` 切换，未命中词典显示原文。
 
-适配 which-key、lazy.nvim、Snacks 选择器/文件面板标题、Snacks 启动页。插件名、命令、原始映射、路径、代码和提交正文保持原样。不承诺所有第三方插件弹窗的完整汉化；具体支持范围以插件 README 为准。
+适配 which-key、lazy.nvim、Snacks 选择器/文件面板标题、Snacks 启动页、快捷键双语搜索和右上角通知。插件名、命令、原始映射、路径、代码和提交正文保持原样。不承诺所有第三方插件弹窗的完整汉化；具体支持范围以插件 README 为准。
 
 不修改上游插件源码、锁文件或其他 Neovim 配置。不安装额外生产依赖。配置入口禁用/移除后重启即可撤销。已有启动页静态中文在启用本层时支持英文，在卸载时恢复原状。
 
@@ -69,3 +69,9 @@ CodeGraph 对此配置目录返回 sensitive-directory 拒绝，改用本地源�
 独立复查：规范轴与需求轴均未发现剩余实现缺陷。需求轴补报的剪贴板 provider 测试缺口已修复，并通过针对性复验；新增负向断言确认系统剪贴板标签不会被跳过。测试进程跳过 Copilot 服务器初始化以避免打开代码文件触发下载，不覆盖 AI 服务本身。
 
 UI 证据：`.tests/review-fix/screenshots/keymaps-chinese-search-zh.png`、`which-key-registers-zh.png` 已实际查看，分别显示中文搜索结果和保留英文原文的寄存器内容；本机验证输出位于 `.tests/review-fix-installed/`，同步清单位于 `.tests/review-fix/local-sync.json`。原始复现与修复前的六组失败用例保留在 `.tests/review/` 及 `tests/regressions.lua`；后者额外加入剪贴板负向检查。
+
+## 通知与菜单回归检查
+
+- 在 Snacks 通知入口按来源匹配已知模板。保留通知 ID、级别、插件名和未知诊断。界面语言切换仅影响新通知。
+- 真实 UI 测试检查自动换行、格式化详情、语言查询、通知历史标题与卸载恢复。遍历已注册开关，检查名称和提示是否都有中文。
+- `tests/coverage.lua` 扫描已加载的映射、插件声明、LSP、which-key 预设和选择器标题。`tests/regressions.lua` 检查双语搜索及原命令保护。两者均由本地汉化插件的集成测试调用。
