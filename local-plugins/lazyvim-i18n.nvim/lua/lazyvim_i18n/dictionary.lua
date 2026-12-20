@@ -7,6 +7,8 @@ local domains = {
     [" scroll"] = " 滚动",
   },
   keymaps = {
+    ["LSP Words"] = "LSP 引用高亮",
+    ["Hand the mouse to the CLI"] = "将鼠标交给命令行工具",
     ["ai"] = "AI 助手",
     ["buffer"] = "缓冲区",
     ["code"] = "代码",
@@ -618,21 +620,22 @@ local domains = {
     ["trouble_open"] = "在 Trouble 中打开结果",
     ["toggle_help_input"] = "切换输入框快捷键帮助",
     ["flash"] = "快速跳转 (Flash)",
-    ["Prev Parameter Start"] = "上一个参数开头",
-    ["Prev Parameter End"] = "上一个参数结尾",
-    ["Prev Class Start"] = "上一个类开头",
-    ["Prev Class End"] = "上一个类结尾",
-    ["Prev Function Start"] = "上一个函数开头",
-    ["Prev Function End"] = "上一个函数结尾",
-    ["Next Parameter Start"] = "下一个参数开头",
-    ["Next Parameter End"] = "下一个参数结尾",
-    ["Next Class Start"] = "下一个类开头",
-    ["Next Class End"] = "下一个类结尾",
-    ["Next Function Start"] = "下一个函数开头",
-    ["Next Function End"] = "下一个函数结尾",
     ["Run Lua"] = "运行 Lua",
   },
   lazy = {
+    ["Outdated"] = "版本过旧",
+    ["Clear finished tasks"] = "清除已完成的任务",
+    ["Load a plugin that has not been loaded yet. Similar to `:packadd`. Like `:Lazy load foo.nvim`. Use `:Lazy! load` to skip `cond` checks."] = "加载尚未加载的插件，类似 `:packadd`。例如 `:Lazy load foo.nvim`，用 `:Lazy! load` 可跳过 `cond` 检查。",
+    ["Run `:checkhealth lazy`"] = "执行 `:checkhealth lazy`",
+    ["Rebuild a plugin"] = "重新构建插件",
+    ["Reload a plugin (experimental!!)"] = "重新加载插件（实验功能）",
+    ["Based on the actual CPU time of the Neovim process till"] = "按 Neovim 进程的实际 CPU 用时统计，截止到",
+    ["This is more accurate than"] = "此结果比以下命令更准确",
+    ["An accurate startuptime based on the actual CPU time of the Neovim process is not available."] = "无法获取 Neovim 进程启动时的实际 CPU 用时。",
+    ["Startuptime is instead based on a delta with a timestamp when lazy started till"] = "启动耗时从 lazy 启动时算起，截止到",
+    ["to change sorting between chronological order & time taken."] = "在时间顺序和耗时排序之间切换。",
+    ["to filter profiling entries that took more time than a given threshold"] = "仅显示耗时超过指定阈值的条目",
+    ["This shows only the lazy handlers that are still active. When a plugin loads, its handlers are removed"] = "仅显示仍在运行的延迟加载处理器。插件加载后会移除对应的处理器。",
     ["Home"] = "主页",
     ["Install"] = "安装",
     ["Update"] = "更新",
@@ -653,7 +656,7 @@ local domains = {
     ["Tasks:"] = "任务：",
     ["Failed"] = "失败",
     ["Working"] = "进行中",
-    ["Breaking Changes"] = "不兼容变更",
+    ["Breaking Changes"] = "上游标记的破坏性变更",
     ["Updated"] = "已更新",
     ["Installed"] = "已安装",
     ["Updates"] = "可更新",
@@ -793,6 +796,16 @@ local domains = {
   },
 }
 
+local directions = { Next = "下一个", Prev = "上一个" }
+local objects = { Function = "函数", Class = "类", Parameter = "参数" }
+local edges = { Start = "开头", End = "末尾" }
+local scopes = { ["root dir"] = "项目根目录", ["Root Dir"] = "项目根目录", cwd = "当前目录" }
+local actions = { Toggle = "切换", Enable = "启用", Disable = "禁用" }
+local dashboard_en = {}
+for english, chinese in pairs(domains.dashboard) do
+  dashboard_en[chinese] = english
+end
+
 local function padded(text, callback)
   local before, content, after = text:match("^(%s*)(.-)(%s*)$")
   return before .. callback(content) .. after
@@ -808,12 +821,7 @@ function M.translate(text, locale, domain, overrides)
     -- Reverse only its known UI phrases; never reverse user content elsewhere.
     if domain == "dashboard" then
       return padded(text, function(content)
-        for english, chinese in pairs(entries) do
-          if content == chinese then
-            return english
-          end
-        end
-        return content
+        return dashboard_en[content] or content
       end)
     end
     return text
@@ -828,7 +836,10 @@ function M.translate(text, locale, domain, overrides)
     end
     if domain == "keymaps" then
       local base, scope = content:match("^(.-) %(([^()]+)%)$")
-      local scopes = { ["root dir"] = "项目根目录", ["Root Dir"] = "项目根目录", cwd = "当前目录" }
+      local dir, object, edge = content:match("^(%a+) (%a+) (%a+)$")
+      if directions[dir] and objects[object] and edges[edge] then
+        return directions[dir] .. objects[object] .. edges[edge]
+      end
       if base and scopes[scope] then
         return M.translate(base, locale, domain, overrides) .. "（" .. scopes[scope] .. "）"
       end
@@ -836,14 +847,9 @@ function M.translate(text, locale, domain, overrides)
       if count then
         return count .. " 个快捷键"
       end
-      for _, prefix in ipairs({ "Toggle ", "Enable ", "Disable " }) do
-        if content:sub(1, #prefix) == prefix then
-          local rest = content:sub(#prefix + 1)
-          if entries[rest] or custom[rest] then
-            local action = ({ ["Toggle "] = "切换", ["Enable "] = "启用", ["Disable "] = "禁用" })[prefix]
-            return action .. (custom[rest] or entries[rest])
-          end
-        end
+      local verb, rest = content:match("^(%a+) (.+)$")
+      if actions[verb] and (custom[rest] or entries[rest]) then
+        return actions[verb] .. (custom[rest] or entries[rest])
       end
     elseif domain == "lazy" then
       local label, key = content:match("^(%a+) %((.-)%)$")

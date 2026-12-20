@@ -71,7 +71,11 @@ function M.setup(opts)
     if saved == "en" or saved == "zh_CN" then
       locale = saved
     else
-      vim.notify("i18n: invalid saved locale; using configured default", vim.log.levels.WARN)
+      vim.notify(
+        locale == "zh_CN" and "已保存的语言无效，已使用默认语言"
+          or "i18n: invalid saved locale; using configured default",
+        vim.log.levels.WARN
+      )
     end
   end
   assert(locale == "en" or locale == "zh_CN", "i18n: locale must be en or zh_CN")
@@ -80,7 +84,7 @@ function M.setup(opts)
   require("lazyvim_i18n.adapters").setup(M)
   vim.api.nvim_create_user_command("LazyVimLanguage", function(args)
     if args.args == "" then
-      vim.notify("LazyVim language: " .. locale)
+      vim.notify(locale == "zh_CN" and "当前界面语言为简体中文（zh_CN）" or "LazyVim language: " .. locale)
     elseif args.args == "toggle" then
       M.toggle()
     else
@@ -99,7 +103,11 @@ function M.setup(opts)
       vim.keymap.set("n", options.keymap, M.toggle, { desc = "Switch UI Language (中文/English)" })
       M._mapped = true
     else
-      vim.notify("i18n: keymap already in use: " .. options.keymap .. "; use :LazyVimLanguage", vim.log.levels.WARN)
+      vim.notify(
+        locale == "zh_CN" and ("快捷键 " .. options.keymap .. " 已被占用，请使用 :LazyVimLanguage")
+          or ("i18n: keymap already in use: " .. options.keymap .. "; use :LazyVimLanguage"),
+        vim.log.levels.WARN
+      )
     end
   end
   M.refresh()
