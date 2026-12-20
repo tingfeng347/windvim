@@ -431,23 +431,23 @@ vim.api.nvim_create_autocmd("User", {
   end,
 })
 
--- Snacks defines the window-specific groups while opening a picker. Reapply
--- after each newly created window so its CursorLine cannot restore a solid
--- selection background.
-vim.api.nvim_create_autocmd("WinNew", {
-  group = transparent_group,
-  callback = function()
-    vim.schedule(make_transparent)
-  end,
-})
+-- A picker opens several windows in one event loop turn. Refresh once after
+-- their highlights, LSP inlay hints and Markdown groups have been defined.
+local pending_refresh = false
+local function schedule_refresh()
+  if pending_refresh then
+    return
+  end
+  pending_refresh = true
+  vim.schedule(function()
+    pending_refresh = false
+    make_transparent()
+  end)
+end
 
--- LSP clients can define their inlay-hint highlight group after startup.
--- Reapply once Ty attaches so inferred type hints remain transparent.
-vim.api.nvim_create_autocmd("LspAttach", {
+vim.api.nvim_create_autocmd({ "WinNew", "LspAttach" }, {
   group = transparent_group,
-  callback = function()
-    vim.schedule(make_transparent)
-  end,
+  callback = schedule_refresh,
 })
 
 -- blink.cmp creates its menu window on demand and catppuccin re-links its
@@ -459,22 +459,20 @@ vim.api.nvim_create_autocmd("User", {
   callback = set_completion_popup_highlights,
 })
 
--- Lualine may create a mode-specific group when switching modes. Clear only
--- the background again after that group exists, preserving its text colours.
-vim.api.nvim_create_autocmd("ModeChanged", {
+-- Lualine creates mode and transition groups during rendering. One delayed
+-- scan covers a burst of related window, buffer and mode changes.
+local pending_statusline = false
+vim.api.nvim_create_autocmd({ "ModeChanged", "BufEnter", "WinEnter", "VimResized" }, {
   group = transparent_group,
   callback = function()
-    vim.defer_fn(clear_lualine_backgrounds, 100)
-  end,
-})
-
--- Lualine creates section-transition groups lazily when a real buffer first
--- renders its statusline. Clear those groups after the render so powerline
--- arrows keep their shape without retaining a rectangular background.
-vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "VimResized" }, {
-  group = transparent_group,
-  callback = function()
-    vim.defer_fn(clear_lualine_backgrounds, 100)
+    if pending_statusline then
+      return
+    end
+    pending_statusline = true
+    vim.defer_fn(function()
+      pending_statusline = false
+      clear_lualine_backgrounds()
+    end, 100)
   end,
 })
 
@@ -483,9 +481,7 @@ vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "VimResized" }, {
 vim.api.nvim_create_autocmd("FileType", {
   group = transparent_group,
   pattern = "markdown",
-  callback = function()
-    vim.schedule(make_transparent)
-  end,
+  callback = schedule_refresh,
 })
 
 vim.api.nvim_create_autocmd("BufEnter", {

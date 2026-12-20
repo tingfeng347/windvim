@@ -41,6 +41,21 @@ vim.api.nvim_exec_autocmds("User", { pattern = "VeryLazy" })
 vim.api.nvim_exec_autocmds("WinNew", {})
 vim.wait(100, function() return false end)
 check()
+local getcompletion, scans = vim.fn.getcompletion, 0
+vim.fn.getcompletion = function(prefix, ...)
+  if prefix == "lualine_" then scans = scans + 1 end
+  return getcompletion(prefix, ...)
+end
+for _ = 1, 4 do vim.api.nvim_exec_autocmds("WinNew", {}) end
+vim.wait(30, function() return false end)
+assert(scans == 1, "expected a single transparency refresh, got " .. scans)
+for _, event in ipairs({"BufEnter", "WinEnter", "VimResized"}) do
+  vim.api.nvim_exec_autocmds(event, {})
+end
+vim.wait(150, function() return false end)
+assert(scans == 2, "expected one additional statusline scan, got " .. scans)
+vim.fn.getcompletion = getcompletion
+check()
 print("PASS: context menu opaque after theme/window events; editor and Blink remain transparent")
 '''
         with tempfile.TemporaryDirectory(prefix="windvim-popup-") as tmp:
