@@ -1,0 +1,43 @@
+*windvim-mouse*    WindVim 鼠标教程
+
+打开这页不会更改鼠标设置。按 q 关闭教程，回到刚才的文件。
+
+使用鼠标 ~
+  左键单击    将光标移到点击的位置。按住左键拖动可以选中文字。
+  滚轮        滚动鼠标所在的窗口。
+  右键单击    打开菜单。先选中文字，再在选区内右键，可复制、剪切或删除。
+  检查        查看光标处的语法高亮等信息。按 Esc 关闭右键菜单。
+
+可以在编辑区拖选一段文字，在选区内右键选择“复制”。
+再右键单击目标位置，选择“粘贴”。按 Esc 回到普通模式，按 u 撤销。
+
+调整右键和滚轮 ~
+  先按 Esc，再输入下面任意一条命令，按回车执行。只影响本次会话。
+
+  :set mousemodel=extend       右键扩展选区，左键和滚轮仍可用。
+  :set mousemodel=popup_setpos 恢复右键菜单。点击选区外时光标移到点击处。
+  :set mouse=                  让终端接管鼠标，便于跨窗口选择文本。
+  :set mouse=a                 恢复 WindVim 的鼠标操作。
+  :set mouse? mousemodel?      查看当前设置。
+
+  关闭鼠标后，右键无法再打开此菜单。用键盘输入 :set mouse=a 即可恢复。
+  如果还改过右键行为，再执行 :set mousemodel=popup_setpos
+
+保存设置 ~
+  若想每次启动都用右键扩展选区，可在配置文件 lua/config/options.lua 中
+  加入下面一行，保存后重启。删除这一行并重启即可恢复默认行为。 >lua
+
+    vim.opt.mousemodel = "extend"
+<
+  用 :echo stdpath('config') 查看当前配置目录。
+
+更多帮助 ~
+  :help windvim-mouse    重新打开这份中文教程。
+  :help disable-mouse    查看 Neovim 英文原文。
+  :help 'mouse'          查看各模式的鼠标选项。
+  :help 'mousemodel'     查看右键行为选项。
+
+本页根据 Neovim 的 |default-mouse| 章节编写，命令按 WindVim 默认值调整。
+WindVim 使用 mouse=a，因此不能靠输入冒号临时关闭鼠标。
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

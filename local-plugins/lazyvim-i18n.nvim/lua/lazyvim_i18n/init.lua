@@ -15,7 +15,45 @@ local function state_path()
   return options.state_file or (vim.fn.stdpath("state") .. "/lazyvim-i18n/locale")
 end
 
+-- Only one copy of the shared help tag is on runtimepath at a time.
+-- Leave Neovim's global help language and all third-party tags alone.
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+local help_root = vim.fs.normalize(vim.uv.fs_realpath(root) or root) .. "/help/"
+local active_help
+
+local function refresh_help(language)
+  local dir = language and (help_root .. (language == "zh_CN" and "zh" or "en"))
+  if dir == active_help then
+    return
+  end
+  local old = active_help
+  if old then
+    vim.opt.rtp:remove(old)
+  end
+  active_help = dir
+  if not dir then
+    return
+  end
+  vim.opt.rtp:append(dir)
+  if old then
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      local buf = vim.api.nvim_win_get_buf(win)
+      if
+        vim.bo[buf].buftype == "help"
+        and vim.startswith(vim.fs.normalize(vim.api.nvim_buf_get_name(buf)), old .. "/doc/")
+      then
+        vim.api.nvim_win_call(win, function()
+          vim.cmd.help("windvim-mouse")
+        end)
+      end
+    end
+  end
+end
+
 function M.refresh()
+  local language = started and M.get_locale() or nil
+  refresh_help(language)
+  require("lazyvim_i18n.popup").refresh(language)
   local view = package.loaded["lazy.view"]
   if view and view.visible() then
     view.view:update()
