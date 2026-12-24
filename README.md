@@ -26,6 +26,8 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 
 ## 特性
 
+- **偏好设置**：首页依次按 `w`、`s` 或执行 `:WindVimSettings`，预览深浅主题，调整编辑器、AI 面板和浮动终端，保存后重启仍生效。[快捷键与恢复方法](docs/USAGE.md#偏好设置)
+- **管理中心**：首页按 `w` 或执行 `:WindVim`，检查插件冲突、备份本地改动、更新插件或从快照回滚。[使用说明](docs/USAGE.md#管理中心)
 - **中文 / English 随时切换**：覆盖快捷键菜单、插件管理、常用选择器和启动页，切换后记住选择；文件内容、路径与命令保留原文。
 - **AI CLI 侧栏**：通过 Sidekick 接入已安装的 Codex、Claude 等 CLI，支持同一列堆叠多个面板，方便边看代码边协作。
 - **浮动终端与导航**：居中圆角终端、文件浏览器、项目搜索、Bufferline 与 Dropbar，沿用熟悉的 LazyVim 操作方式。

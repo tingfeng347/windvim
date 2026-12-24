@@ -26,6 +26,8 @@ It runs as the separate `windvim` application alongside your existing Neovim or 
 
 ## Features
 
+- **Preferences** — Press `w` then `s` on the dashboard or run `:WindVimSettings` to preview themes and save editor, AI sidebar and terminal preferences.
+- **WindVim Manager** — Press `w` on the dashboard or run `:WindVim` to inspect conflicts, stash local edits, update plugins or restore a version snapshot.
 - **Chinese / English UI**: switch the dashboard, key hints, plugin manager and common pickers at any time. Your choice is saved; file contents, paths and commands stay intact.
 - **AI CLI sidebars**: use installed tools such as Codex and Claude through Sidekick, with multiple panels stacked in one column.
 - **Terminals and navigation**: a centered floating terminal, file explorer, project search, Bufferline and Dropbar, with familiar LazyVim controls.

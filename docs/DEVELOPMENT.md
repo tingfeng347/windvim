@@ -15,6 +15,9 @@ python3 -m unittest discover -s tests -v
 # 安装并启动过 WindVim 后，测试实际 UI；需要 uv 和可显示中文的字体
 uv run --with pynvim --with pillow python local-plugins/lazyvim-i18n.nvim/tests/run.py
 
+# 设置面板真实 UI，复用已安装插件并隔离配置与偏好
+uv run --with pynvim python tests/check_settings.py
+
 # 重新录制 README 和图库的项目演示
 uv run --with pynvim --with pillow python scripts/screenshots.py
 
