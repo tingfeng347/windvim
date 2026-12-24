@@ -5,19 +5,19 @@
 -- toggle, <leader>as select, <leader>ad detach, <leader>at/af/av send
 -- context, <leader>ap prompt, <c-.> focus - and we use them as they are.
 --
--- Panels are packed into columns: up to MAX_PER_COLUMN CLIs are stacked on top
+-- Panels are packed into columns: up to the configured limit of CLIs are stacked on top
 -- of each other inside the sidebar column, and only when every column is full
 -- does the next panel open another one next to it. Out of the box every CLI
 -- opens its own column, splitting whatever window happens to be current (so a
 -- second CLI could even split the first panel).
 
-local MAX_PER_COLUMN = 3
+local settings = require("windvim.settings.store")
 
 --- Windows that currently show a sidekick CLI panel.
 ---@return integer[]
 local function panels()
   local ret = {}
-  for _, win in ipairs(vim.api.nvim_list_wins()) do
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "sidekick_terminal" then
       ret[#ret + 1] = win
     end
@@ -78,11 +78,12 @@ local function place_panel(terminal)
   end
 
   local cols = panel_columns()
+  local limit = settings.get("ai.limit")
 
   -- the column that is already the fullest but still has room
   local target ---@type integer[]?
   for _, col in pairs(cols) do
-    if #col < MAX_PER_COLUMN and (not target or #col > #target) then
+    if #col < limit and (not target or #col > #target) then
       target = col
     end
   end
@@ -109,7 +110,7 @@ local function place_panel(terminal)
     -- Floats (notifications, pickers) are skipped, they can not be split.
     local candidates = vim.tbl_filter(function(win)
       return vim.api.nvim_win_get_config(win).relative == ""
-    end, vim.api.nvim_list_wins())
+    end, vim.api.nvim_tabpage_list_wins(0))
     local function is_panel(win)
       return vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "sidekick_terminal"
     end
@@ -127,7 +128,7 @@ local function place_panel(terminal)
     for _, win in ipairs(panels()) do
       sidebar = math.max(sidebar, vim.api.nvim_win_get_width(win))
     end
-    local width = math.max(20, math.min(sidebar, vim.o.columns - sidebar * #cols - 20))
+    local width = math.max(20, math.min(sidebar, vim.o.columns - sidebar * vim.tbl_count(cols) - 20))
 
     terminal.opts.layout = "right"
     terminal.opts.split = {
@@ -149,6 +150,8 @@ local function place_panel(terminal)
   local Config = require("sidekick.config")
   terminal.opts.layout = Config.cli.win.layout
   terminal.opts.split = vim.deepcopy(Config.cli.win.split or {})
+  local num, den = settings.get("ai.width"):match("(%d+)/(%d+)")
+  terminal.opts.split.width = tonumber(num) / tonumber(den)
 end
 
 return {

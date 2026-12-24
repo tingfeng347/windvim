@@ -8,8 +8,9 @@ local focused = true
 local shades = { "·", "░", "▒", "▓", "█" }
 local COLOR_BANDS = 12
 -- A cool-to-warm material runs along the W; lighting preserves its volume.
-local palette = { { 103, 232, 208 }, { 116, 185, 245 }, { 181, 156, 248 }, { 241, 168, 216 } }
-local background = { 30, 30, 46 }
+local dark_bands = { { 103, 232, 208 }, { 116, 185, 245 }, { 181, 156, 248 }, { 241, 168, 216 } }
+local light_bands = { { 23, 146, 153 }, { 30, 102, 245 }, { 136, 57, 239 }, { 210, 15, 57 } }
+local palette, background, highlight
 
 local function material(band, shade)
   local position = (band - 1) / (COLOR_BANDS - 1) * (#palette - 1)
@@ -22,7 +23,7 @@ local function material(band, shade)
       local light = 0.56 + shade * 0.12
       value = background[channel] + (value - background[channel]) * light
     else
-      value = value + (255 - value) * (shade - 3) * 0.13
+      value = value + (highlight - value) * (shade - 3) * 0.13
     end
     rgb[channel] = math.floor(value + 0.5)
   end
@@ -31,16 +32,20 @@ end
 local points = { { -1, -0.62 }, { -0.5, 0.62 }, { 0, -0.12 }, { 0.5, 0.62 }, { 1, -0.62 } }
 
 function M.highlights()
+  local c = require("windvim.palette").get()
+  palette = c.light and light_bands or dark_bands
+  background = c.light and { 239, 241, 245 } or { 30, 30, 46 }
+  highlight = c.light and 0 or 255
   for band = 1, COLOR_BANDS do
     for shade = 1, #shades do
       vim.api.nvim_set_hl(0, "WindVimLogo" .. band .. "_" .. shade, { fg = material(band, shade) })
     end
   end
   for name, color in pairs({
-    WindVimWind = "#7099ce",
-    WindVimOrbit = "#a18bc7",
-    WindVimSpark = "#f4d58d",
-    WindVimWordmark = "#dce4f5",
+    WindVimWind = c.wind,
+    WindVimOrbit = c.orbit,
+    WindVimSpark = c.spark,
+    WindVimWordmark = c.wordmark,
   }) do
     vim.api.nvim_set_hl(0, name, { fg = color })
   end
@@ -172,7 +177,7 @@ local function refresh()
     return
   end
   paint()
-  if vim.env.WINDVIM_ANIMATION == "0" or vim.env.NO_COLOR ~= nil or #vim.api.nvim_list_uis() == 0 then
+  if not require("windvim.settings.store").animation() or #vim.api.nvim_list_uis() == 0 then
     return
   end
   timer:start(

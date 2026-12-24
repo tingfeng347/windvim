@@ -108,15 +108,14 @@ function M.open(log, retry)
     vim.o[name] = value
   end
   logo.highlights()
+  local c = require("windvim.palette").get()
   for name, opts in pairs({
-    -- Match the installed WindVim theme: keep the terminal background
-    -- visible instead of painting an opaque panel behind the homepage.
-    WindVimInstallNormal = { fg = "#cdd6f4", bg = "NONE" },
-    WindVimInstallTitle = { fg = "#a6e3a1", bold = true },
-    WindVimInstallText = { fg = "#cdd6f4" },
-    WindVimInstallMuted = { fg = "#a6adc8" },
-    WindVimInstallKey = { fg = "#89b4fa" },
-    WindVimInstallError = { fg = "#f38ba8" },
+    WindVimInstallNormal = { fg = c.text, bg = c.bg },
+    WindVimInstallTitle = { fg = c.headings[4], bold = true },
+    WindVimInstallText = { fg = c.text },
+    WindVimInstallMuted = { fg = c.status },
+    WindVimInstallKey = { fg = c.accent },
+    WindVimInstallError = { fg = c.headings[1] },
   }) do
     vim.api.nvim_set_hl(0, name, opts)
   end
@@ -188,7 +187,7 @@ function M.open(log, retry)
       if M.on_tick then
         M.on_tick()
       end
-      if focused and vim.env.WINDVIM_ANIMATION ~= "0" and vim.env.NO_COLOR == nil then
+      if focused and require("windvim.settings.store").animation() then
         frame = frame + 1
       end
       render()

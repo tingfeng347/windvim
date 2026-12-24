@@ -17,3 +17,5 @@ if vim.fn.has("win32") == 1 and vim.fn.executable("pwsh") == 1 then
   vim.o.shellxquote = ""
   vim.o.shelltemp = false
 end
+
+require("windvim.settings.apply").setup()

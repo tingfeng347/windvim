@@ -182,6 +182,7 @@ return {
               action = ":lua Snacks.dashboard.pick('files', {cwd = vim.fn.stdpath('config')})",
             },
             { icon = " ", key = "x", desc = "扩展管理", action = ":LazyExtras" },
+            { icon = "󰒓 ", key = "w", desc = "管理中心", action = ":WindVim" },
             { icon = "󰒲 ", key = "l", desc = "插件管理", action = ":Lazy" },
             { icon = " ", key = "q", desc = "退出", action = ":qa" },
           },
