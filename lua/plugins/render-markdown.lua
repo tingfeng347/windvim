@@ -9,8 +9,7 @@ return {
       render_modes = { "n", "c", "t" },
       anti_conceal = { enabled = true },
       log_level = "error",
-      -- Keep heading markers and labels with level-specific text colours,
-      -- while title-strip backgrounds remain transparent.
+      -- The active scheme controls the RenderMarkdownH*Bg groups.
       heading = {
         enabled = true,
         atx = true,
@@ -21,7 +20,6 @@ return {
         icons = { "󰲡 ", "󰲣 ", "󰲥 ", "󰲧 ", "󰲩 ", "󰲫 " },
         position = "inline",
         width = "block",
-        backgrounds = { "Normal" },
         foregrounds = {
           "RenderMarkdownH1",
           "RenderMarkdownH2",

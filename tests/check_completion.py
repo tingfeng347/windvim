@@ -36,6 +36,11 @@ with tempfile.TemporaryDirectory() as tmp:
         sample.write_text("local n = 1\n")
         nvim.command("edit " + nvim.funcs.fnameescape(str(sample)))
         time.sleep(0.4)
+        # A new LazyVim NEWS.md may have opened over the sample during startup.
+        if Path(nvim.current.buffer.name).name == "NEWS.md":
+            nvim.command("close")
+        assert nvim.current.buffer.name == str(sample)
+        nvim.command("set background=light")
         nvim.input("o")
         wait_for(lambda: nvim.funcs.mode() == "i", "insert mode unavailable")
         nvim.input("w")
@@ -63,9 +68,24 @@ with tempfile.TemporaryDirectory() as tmp:
         """), "completion menu did not open below the command line")
         nvim.input("<Esc>")
         wait_for(lambda: nvim.funcs.mode() == "n", "command line did not close")
+        for background in ("dark", "light", "dark"):
+            nvim.command("set background=" + background)
+            time.sleep(0.2)
+            light = background == "light"
+            assert nvim.vars["colors_name"] == ("catppuccin-latte" if light else "catppuccin-mocha")
+            for name in ("Normal", "BufferLineBufferSelected", "BlinkCmpMenu", "BlinkCmpDoc"):
+                hl = nvim.api.get_hl(0, {"name": name, "link": False})
+                assert hl.get("bg") == (0xeff1f5 if light else None), (name, hl)
+            nvim.input(":e")
+            wait_for(lambda: nvim.exec_lua("return require('blink.cmp').is_menu_visible()"),
+                     "completion unavailable after switching to " + background)
+            menu = nvim.api.get_hl(0, {"name": "BlinkCmpMenu", "link": False})
+            assert menu.get("bg") == (0xeff1f5 if light else None), menu
+            nvim.input("<Esc>")
+            wait_for(lambda: nvim.funcs.mode() == "n", "command line did not close")
         messages = nvim.command_output("messages")
         assert "cmdline_position Unexpected field" not in " ".join(messages.split()), messages
-        print("PASS: Tab accepts, advances and indents; command-line menu opens below Noice without warnings")
+        print("PASS: Latte Tab completion, Noice placement and live Mocha/Latte switching")
     finally:
         try:
             nvim.command("qa!")

@@ -27,7 +27,8 @@ require("lazy").setup({
   headless = { colors = false }, -- keep background installer logs readable
   ui = {
     border = "rounded",
-    backdrop = false,
+    -- lazy.nvim falls back to 60 for false. Only 100 skips the full-screen backdrop.
+    backdrop = 100,
   },
   checker = {
     enabled = not vim.g.windvim_install_worker, -- no update checks during initial installation
