@@ -789,6 +789,7 @@ local domains = {
     ["Config"] = "配置",
     ["Restore Session"] = "恢复会话",
     ["Lazy Extras"] = "扩展管理",
+    ["WindVim Manager"] = "管理中心",
     ["Lazy"] = "插件管理",
     ["Quit"] = "退出",
     ["⚡ WindVim loaded"] = "⚡ WindVim 已加载",

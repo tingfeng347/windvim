@@ -54,7 +54,7 @@ class LazyLockTests(unittest.TestCase):
                         TEST_ORIGIN=str(self.origin), TEST_GIT=shutil.which('git'),
                         TEST_SOURCE=str(ROOT), TEST_LOCK=str(self.lock))
         self.probe_path = self.base / 'probe.lua'
-        self.probe_path.write_text('''
+        self.setup_lua = '''
 vim.opt.rtp:prepend(vim.env.TEST_SOURCE)
 local path = vim.fn.stdpath('data') .. '/lazy/lazy.nvim'
 assert(require('windvim.bootstrap').ensure(path))
@@ -82,6 +82,8 @@ local plugin = config.plugins['lazy.nvim']
 assert(require('lazy.manage.git').get_branch(plugin) == 'main')
 -- Existing tag-only clones must also recover missing branch refs on :Lazy update.
 plugin.url = vim.env.TEST_ORIGIN
+'''
+        self.probe_path.write_text(self.setup_lua + '''
 require('lazy.manage').update({ plugins = { plugin }, wait = true, show = false })
 assert(require('lazy.manage.git').get_commit(plugin.dir, 'main', true), 'update did not fetch main')
 print('PASS: actual lazy.nvim lock update')
@@ -112,6 +114,62 @@ print('PASS: actual lazy.nvim lock update')
         self.probe()
         self.assertEqual(self.git('-C', self.lazy, 'symbolic-ref', 'refs/remotes/origin/HEAD').strip(),
                          'refs/remotes/origin/main')
+
+    def test_manager_stash_update_and_restore(self):
+        self.lazy.parent.mkdir(parents=True)
+        self.git('clone', self.origin, self.lazy)
+        old = self.git('-C', self.lazy, 'rev-parse', 'HEAD').strip()
+        tracked = self.lazy / 'doc/lazy.nvim.txt'
+        tracked.write_text('staged\n')
+        self.git('-C', self.lazy, 'add', 'doc/lazy.nvim.txt')
+        tracked.write_text('local edit\n')
+        (self.lazy / 'new.txt').write_text('untracked\n')
+        (self.origin / 'new.txt').write_text('upstream\n')
+        self.git('-C', self.origin, 'add', 'new.txt')
+        self.git('-C', self.origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                 'commit', '-qm', 'new upstream file')
+        new = self.git('-C', self.origin, 'rev-parse', 'HEAD').strip()
+        self.env.update(BEFORE=old, AFTER=new)
+        self.probe_path.write_text(self.setup_lua + """
+local m = require('windvim.maintenance')
+local report = m.scan()
+assert(#report.dirty == 1 and #report.dirty[1].changes == 2, vim.inspect(report))
+assert(not pcall(m.update) and #m.snapshots() == 0)
+local url = plugin.url
+plugin.url = 'mismatched'
+assert(#m.scan().errors == 1 and not pcall(m.repair,report.dirty[1]))
+plugin.url = url
+local stash = m.repair(report.dirty[1])
+assert(#m.scan().dirty == 0 and #stash == 40)
+local manager = require('lazy.manage')
+-- Suppress lazy's interactive view while exercising the real manager.
+local update = manager.update
+manager.update = function(opts)
+  opts = opts or {}
+  opts.show = false
+  return update(opts)
+end
+m.update():wait()
+config.plugins["lazy.nvim"].url = vim.env.TEST_ORIGIN
+local first = assert(m.snapshots()[1])
+assert(m.scan().versions['lazy.nvim'] == vim.env.AFTER, vim.inspect(m.scan()))
+m.update(first):wait()
+config.plugins["lazy.nvim"].url = vim.env.TEST_ORIGIN
+assert(m.scan().versions['lazy.nvim'] == vim.env.BEFORE)
+assert(#m.snapshots() == 2)
+require('windvim.center').open()
+assert(vim.fn.maparg('r','n') ~= '')
+vim.cmd('normal q')
+""")
+        result = subprocess.run([os.environ.get('NVIM_BIN', 'nvim'), '--headless', '-u', 'NONE',
+                                 '-i', 'NONE', '-l', str(self.probe_path)],
+                                env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1200:])
+        self.assertEqual(json.loads(self.lock.read_text())['lazy.nvim']['commit'], old)
+        self.git('-C', self.lazy, 'stash', 'apply', '--index')
+        self.assertEqual(tracked.read_text(), 'local edit\n')
+        self.assertEqual(self.git('-C', self.lazy, 'show', ':doc/lazy.nvim.txt'), 'staged\n')
+        self.assertEqual((self.lazy / 'new.txt').read_text(), 'untracked\n')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
--- Keep the LazyVim UI transparent while preserving each colorscheme's
--- foreground colors and other styling.
+local palette = require("windvim.palette")
+-- Follow the active theme unless the user explicitly overrides transparency.
 local transparent_groups = {
   "Normal",
   "NormalNC",
@@ -59,8 +59,7 @@ local transparent_groups = {
   "DiagnosticVirtualTextInfo",
   "DiagnosticVirtualTextHint",
   "DiagnosticVirtualTextOk",
-  -- Do not clear RenderMarkdown* groups here. They intentionally retain the
-  -- same title bands and code-block surface used by the separate nvim setup.
+  -- RenderMarkdown groups are handled separately after the theme loads.
   -- Treesitter can apply these Markdown groups directly, independently of
   -- render-markdown's RenderMarkdown* extmarks.
   "@markup.heading.1.markdown",
@@ -114,21 +113,6 @@ local selection_groups = {
   "SnacksPickerBoxCursorLine",
 }
 
--- Use a calm blue accent for Snacks Explorer / Picker frames instead of the
--- colorscheme's warm orange, while preserving transparent popup surfaces.
-local picker_accent_groups = {
-  "SnacksPickerBorder",
-  "SnacksPickerInputBorder",
-  "SnacksPickerListBorder",
-  "SnacksPickerPreviewBorder",
-  "SnacksPickerBoxBorder",
-  "SnacksPickerTitle",
-  "SnacksPickerInputTitle",
-  "SnacksPickerListTitle",
-  "SnacksPickerPreviewTitle",
-  "SnacksPickerBoxTitle",
-}
-
 local picker_border_groups = {
   "SnacksPickerBorder",
   "SnacksPickerInputBorder",
@@ -158,29 +142,34 @@ local float_border_groups = {
 -- terminal background. The foregrounds are repeated because defining any
 -- attribute on a group replaces its link. These surfaces stay independent of
 -- the opaque native right-click menu configured below.
-local completion_popup_highlights = {
-  BlinkCmpMenu = { fg = "#9399B3", bg = "NONE" },
-  BlinkCmpMenuBorder = { fg = "#B8BDC7", bg = "NONE" },
-  BlinkCmpMenuSelection = { bg = "#45475B", bold = true },
-  -- Catppuccin links matched text and metadata to the opaque native Pmenu.
-  -- Set foregrounds only so both normal and selected rows keep a single fill.
-  BlinkCmpLabelMatch = { fg = "#CDD6F4", bold = true },
-  BlinkCmpLabelDetail = { fg = "#9399B3" },
-  BlinkCmpLabelDescription = { fg = "#9399B3" },
-  BlinkCmpSource = { fg = "#9399B3" },
-  BlinkCmpScrollBarGutter = { bg = "NONE" },
-  BlinkCmpScrollBarThumb = { bg = "#585B70" },
-  BlinkCmpDoc = { fg = "#CDD6F4", bg = "NONE" },
-  BlinkCmpDocBorder = { fg = "#B8BDC7", bg = "NONE" },
-  BlinkCmpDocSeparator = { fg = "#585B70", bg = "NONE" },
-  BlinkCmpSignatureHelp = { fg = "#CDD6F4", bg = "NONE" },
-  BlinkCmpSignatureHelpBorder = { fg = "#B8BDC7", bg = "NONE" },
-  NoicePopupmenu = { fg = "#9399B3", bg = "NONE" },
-  NoiceCmdlinePopup = { fg = "#CDD6F4", bg = "NONE" },
-}
-
 local function set_completion_popup_highlights()
-  for group, highlight in pairs(completion_popup_highlights) do
+  if not palette.managed() then
+    return
+  end
+  local c = palette.get()
+  local groups = {
+    BlinkCmpMenu = { fg = c.muted, bg = c.bg },
+    BlinkCmpMenuBorder = { fg = c.border, bg = c.bg },
+    BlinkCmpMenuSelection = { bg = c.selected, bold = true },
+    BlinkCmpLabelMatch = { fg = c.text, bold = true },
+    BlinkCmpLabelDetail = { fg = c.muted },
+    BlinkCmpLabelDescription = { fg = c.muted },
+    BlinkCmpSource = { fg = c.muted },
+    BlinkCmpScrollBarGutter = { bg = c.bg },
+    BlinkCmpScrollBarThumb = { bg = c.thumb },
+    BlinkCmpDoc = { fg = c.text, bg = c.bg },
+    BlinkCmpDocBorder = { fg = c.border, bg = c.bg },
+    BlinkCmpDocSeparator = { fg = c.thumb },
+    BlinkCmpSignatureHelp = { fg = c.text, bg = c.bg },
+    BlinkCmpSignatureHelpBorder = { fg = c.border, bg = c.bg },
+    NoicePopupmenu = { fg = c.muted, bg = c.bg },
+    NoiceCmdlinePopup = { fg = c.text, bg = c.bg },
+  }
+  if c.light then
+    groups.BlinkCmpLabel = { fg = c.text }
+    groups.BlinkCmpLabelDeprecated = { fg = c.muted, strikethrough = true }
+  end
+  for group, highlight in pairs(groups) do
     vim.api.nvim_set_hl(0, group, highlight)
   end
 end
@@ -197,16 +186,6 @@ local readable_groups = {
   SnacksPickerPathIgnored = "SnacksPickerFile",
 }
 
--- Match the nvim-tree foregrounds used by the separate nvim configuration.
--- Git state still appears through its icon/status marker on the right;
--- disabling only `git_status_hl` below prevents that marker from recoloring
--- the filename itself.
-local explorer_filename_groups = {
-  SnacksPickerFile = "#CDD6F5",
-  SnacksPickerDirectory = "#89B4FB",
-  SnacksPickerDir = "#89B4FB",
-}
-
 -- The colorscheme deliberately dims relative line numbers too far for a
 -- transparent, image-backed terminal. Increase only their foreground contrast.
 local line_number_groups = {
@@ -215,42 +194,29 @@ local line_number_groups = {
   "LineNrBelow",
 }
 
--- Exact six-level heading foregrounds from the separate nvim configuration.
--- Backgrounds are deliberately left transparent below.
-local markdown_heading_colors = {
-  "#F38BA9",
-  "#FAB388",
-  "#F9E2B0",
-  "#A6E3A2",
-  "#74C7ED",
-  "#B4BEFF",
-}
-
 local function set_flash_label_highlight()
+  if not palette.managed() then
+    return
+  end
+  local c = palette.get()
   -- Flash's labels are shown after pressing `s`. Use red rather than the
   -- colorscheme's green label colour, while retaining their contrast surface.
-  vim.api.nvim_set_hl(0, "FlashLabel", { fg = "#F38BA8", bg = "#1E1E2F", bold = true })
-end
-
-local dim_statusline_foregrounds = {
-  [tonumber("181825", 16)] = true, -- Catppuccin crust used by lualine mode
-  [tonumber("181826", 16)] = true, -- Catppuccin mantle
-  [tonumber("1E1E2F", 16)] = true, -- terminal dark text
-  [tonumber("313245", 16)] = true, -- Lualine transition surface
-  [tonumber("45475B", 16)] = true, -- Catppuccin surface1
-}
-
-local function clear_statusline_group(group)
-  local highlight = vim.api.nvim_get_hl(0, { name = group, link = false })
-  -- Preserve each component's semantic colour. Only near-black foregrounds
-  -- become unreadable once their dark background is removed.
-  vim.cmd("highlight " .. group .. " guibg=NONE ctermbg=NONE")
-  if highlight.fg and dim_statusline_foregrounds[highlight.fg] then
-    vim.cmd("highlight " .. group .. " guifg=#BAC2DE ctermfg=153")
-  end
+  vim.api.nvim_set_hl(0, "FlashLabel", { fg = c.headings[1], bg = c.base, bold = true })
 end
 
 local function clear_lualine_backgrounds()
+  local c = palette.get()
+  if not c.transparent_statusline then
+    return
+  end
+  local function clear_statusline_group(group)
+    -- The mode and clock use inverse colours on a solid strip. Give only
+    -- those labels the fixed WindVim status colour when clearing the strip.
+    local label = group:match("^lualine_[az]_")
+    local colors = label and (" guifg=" .. c.status .. " ctermfg=" .. (c.light and 238 or 153)) or ""
+    vim.cmd("highlight " .. group .. " guibg=NONE ctermbg=NONE" .. colors)
+  end
+
   -- Lualine creates extra diagnostic, Diff and transition groups at runtime;
   -- clearing only its six base sections leaves opaque islands behind.
   for _, group in ipairs(vim.fn.getcompletion("lualine_", "highlight")) do
@@ -330,49 +296,108 @@ local function nvim_tree_format(item, picker)
   return ret
 end
 
-local function make_transparent()
-  for _, group in ipairs(transparent_groups) do
-    -- :highlight changes only the background attributes here, so the
-    -- colorscheme's foreground and font attributes remain intact.
-    vim.cmd("highlight " .. group .. " guibg=NONE ctermbg=NONE")
+local original_pumblend
+local function apply_highlights()
+  if not palette.managed() then
+    if original_pumblend then
+      vim.o.pumblend = original_pumblend
+      original_pumblend = nil
+    end
+    return
   end
-  -- Keep all floating content transparent, but use a consistent, restrained
-  -- light-grey frame (similar to Codex's startup panel).
+  local c = palette.get()
+  if c.transparent then
+    for _, group in ipairs(transparent_groups) do
+      vim.cmd("highlight " .. group .. " guibg=NONE ctermbg=NONE")
+    end
+  else
+    for _, group in ipairs({
+      "Normal",
+      "NormalNC",
+      "NormalFloat",
+      "SnacksPicker",
+      "SnacksPickerList",
+      "SnacksPickerInput",
+      "SnacksPickerPreview",
+    }) do
+      vim.api.nvim_set_hl(0, group, { fg = c.text, bg = c.bg })
+    end
+  end
+  if c.light then
+    -- A different fill on a title or border paints a full cell around the
+    -- rounded glyph. Use the same surface even on inactive floating windows.
+    for _, group in ipairs({
+      "SnacksNormal",
+      "SnacksNormalNC",
+      "SnacksInputNormal",
+      "SnacksPickerBox",
+      "MasonNormal",
+      "LazyNormal",
+      "WhichKeyNormal",
+      "NoicePopup",
+      "NoiceConfirm",
+    }) do
+      vim.api.nvim_set_hl(0, group, { fg = c.text, bg = c.bg })
+    end
+    for _, group in ipairs({ "FloatTitle", "FloatFooter", "SnacksFooter", "SnacksInputTitle", "NoiceCmdlinePopupTitle" }) do
+      vim.api.nvim_set_hl(0, group, { fg = c.title, bg = c.bg })
+    end
+    for _, group in ipairs({
+      "SnacksInputBorder",
+      "NoiceCmdlinePopupBorder",
+      "NoiceConfirmBorder",
+      "NoicePopupmenuBorder",
+    }) do
+      vim.api.nvim_set_hl(0, group, { fg = c.border, bg = c.bg, blend = 0 })
+    end
+    -- Noice links search to a diagnostic sign instead of its popup border.
+    vim.api.nvim_set_hl(0, "NoiceCmdlinePopupBorderSearch", { fg = c.headings[3], bg = c.bg })
+    vim.api.nvim_set_hl(0, "Comment", { fg = c.muted, italic = true })
+  end
+  -- Use solid borders on light surfaces, where blending can hide the outline.
   for _, group in ipairs(float_border_groups) do
-    vim.api.nvim_set_hl(0, group, { fg = "#B8BDC7", bg = "NONE", blend = 35 })
+    vim.api.nvim_set_hl(0, group, { fg = c.border, bg = c.bg, blend = c.light and 0 or 35 })
   end
   -- The native right-click PopUp menu overlays editor text. Unlike floating
   -- windows, pumblend also blends the underlying glyphs into the menu, so a
   -- solid background alone cannot prevent overlapping text.
+  original_pumblend = original_pumblend or vim.o.pumblend
   vim.o.pumblend = 0
-  vim.api.nvim_set_hl(0, "Pmenu", { fg = "#CDD6F4", bg = "#1E1E2F", blend = 0 })
-  vim.api.nvim_set_hl(0, "PmenuBorder", { fg = "#B8BDC7", bg = "#1E1E2F", blend = 0 })
-  vim.api.nvim_set_hl(0, "PmenuSel", { fg = "#1E1E2F", bg = "#A6E3A2", bold = true })
-  vim.api.nvim_set_hl(0, "PmenuKind", { fg = "#CDD6F4", bg = "#1E1E2F" })
-  vim.api.nvim_set_hl(0, "PmenuKindSel", { fg = "#1E1E2F", bg = "#A6E3A2", bold = true })
-  vim.api.nvim_set_hl(0, "PmenuExtra", { fg = "#9399B3", bg = "#1E1E2F" })
-  vim.api.nvim_set_hl(0, "PmenuExtraSel", { fg = "#1E1E2F", bg = "#A6E3A2" })
-  vim.api.nvim_set_hl(0, "PmenuMatch", { bold = true, bg = "#1E1E2F" })
-  vim.api.nvim_set_hl(0, "PmenuMatchSel", { bold = true, bg = "#A6E3A2" })
-  vim.api.nvim_set_hl(0, "PmenuSbar", { bg = "#313244" })
-  vim.api.nvim_set_hl(0, "PmenuThumb", { bg = "#585B70" })
+  vim.api.nvim_set_hl(0, "Pmenu", { fg = c.text, bg = c.base, blend = 0 })
+  vim.api.nvim_set_hl(0, "PmenuBorder", { fg = c.border, bg = c.base, blend = 0 })
+  vim.api.nvim_set_hl(0, "PmenuSel", { fg = c.base, bg = c.menu, bold = true })
+  vim.api.nvim_set_hl(0, "PmenuKind", { fg = c.text, bg = c.base })
+  vim.api.nvim_set_hl(0, "PmenuKindSel", { fg = c.base, bg = c.menu, bold = true })
+  vim.api.nvim_set_hl(0, "PmenuExtra", { fg = c.muted, bg = c.base })
+  vim.api.nvim_set_hl(0, "PmenuExtraSel", { fg = c.base, bg = c.menu })
+  vim.api.nvim_set_hl(0, "PmenuMatch", { fg = c.text, bold = true, bg = c.base })
+  vim.api.nvim_set_hl(0, "PmenuMatchSel", { fg = c.base, bold = true, bg = c.menu })
+  vim.api.nvim_set_hl(0, "PmenuSbar", { bg = c.track })
+  vim.api.nvim_set_hl(0, "PmenuThumb", { bg = c.thumb })
   -- Reapply completion highlights after the colorscheme links BlinkCmp groups
   -- back to the native popup groups.
   set_completion_popup_highlights()
   for _, group in ipairs(selection_groups) do
-    vim.api.nvim_set_hl(0, group, { bg = "#45475B", blend = 45 })
+    vim.api.nvim_set_hl(0, group, { bg = c.selected, blend = c.light and 0 or 45 })
   end
   -- The preview floats over the editor, so its active line needs an opaque
   -- surface; otherwise the editor text underneath bleeds through the row.
-  vim.api.nvim_set_hl(0, "SnacksPickerPreviewCursorLine", { bg = "#45475B", blend = 0 })
+  vim.api.nvim_set_hl(0, "SnacksPickerPreviewCursorLine", { bg = c.selected, blend = 0 })
   -- Snacks Explorer renders its file rows through this group.
-  vim.api.nvim_set_hl(0, "SnacksPickerListCursorLine", { bg = "#45475B", blend = 45 })
-  for _, group in ipairs(picker_accent_groups) do
-    vim.api.nvim_set_hl(0, group, { fg = "#5FA8D3", bg = "NONE" })
+  vim.api.nvim_set_hl(0, "SnacksPickerListCursorLine", { bg = c.selected, blend = c.light and 0 or 45 })
+  for _, group in ipairs({
+    -- The outer picker box uses SnacksTitle, unlike the preview pane.
+    "SnacksTitle",
+    "WhichKeyTitle",
+    "SnacksPickerTitle",
+    "SnacksPickerListTitle",
+    "SnacksPickerPreviewTitle",
+    "SnacksPickerBoxTitle",
+  }) do
+    vim.api.nvim_set_hl(0, group, { fg = c.title, bg = c.bg })
   end
-  -- All picker panes share the same neutral frame as other floating windows.
   for _, group in ipairs(picker_border_groups) do
-    vim.api.nvim_set_hl(0, group, { fg = "#B8BDC7", bg = "NONE", blend = 35 })
+    vim.api.nvim_set_hl(0, group, { fg = c.border, bg = c.bg, blend = c.light and 0 or 35 })
   end
   -- Explorer keeps its hidden input slot above the file list. Hide only that
   -- slot's unused border/title so no rectangular cap appears above the
@@ -381,17 +406,17 @@ local function make_transparent()
   vim.api.nvim_set_hl(0, "SnacksPickerInputTitle", { fg = "NONE", bg = "NONE" })
   -- Match the separate nvim configuration's one-cell sidebar separator.
   -- Snacks maps its Explorer separator through SnacksWinSeparator.
-  vim.api.nvim_set_hl(0, "WinSeparator", { fg = "#45475B", bg = "NONE" })
-  vim.api.nvim_set_hl(0, "SnacksWinSeparator", { fg = "#45475B", bg = "NONE" })
+  vim.api.nvim_set_hl(0, "WinSeparator", { fg = c.separator, bg = "NONE" })
+  vim.api.nvim_set_hl(0, "SnacksWinSeparator", { fg = c.separator, bg = "NONE" })
   for group, target in pairs(readable_groups) do
     vim.api.nvim_set_hl(0, group, { link = target })
   end
-  for group, fg in pairs(explorer_filename_groups) do
+  for group, fg in pairs({ SnacksPickerFile = c.text, SnacksPickerDirectory = c.accent, SnacksPickerDir = c.accent }) do
     vim.api.nvim_set_hl(0, group, { fg = fg, bg = "NONE" })
   end
-  vim.api.nvim_set_hl(0, "SnacksPickerTree", { fg = "#585B71", bg = "NONE" })
+  vim.api.nvim_set_hl(0, "SnacksPickerTree", { fg = c.thumb, bg = "NONE" })
   for _, group in ipairs(line_number_groups) do
-    vim.api.nvim_set_hl(0, group, { fg = "#7F96BD", bg = "NONE" })
+    vim.api.nvim_set_hl(0, group, { fg = c.line, bg = "NONE" })
   end
   set_flash_label_highlight()
   -- Neovim displays the terminal window indicator ("TERMINAL") with
@@ -399,14 +424,14 @@ local function make_transparent()
   -- 256-color capability. Pin a readable foreground inside tmux while
   -- keeping the transparent background and the normal terminal untouched.
   if vim.env.TMUX and vim.env.TMUX ~= "" then
-    vim.api.nvim_set_hl(0, "ModeMsg", { fg = "#BAC2DE", bg = "NONE", ctermfg = 153, ctermbg = "NONE" })
+    vim.api.nvim_set_hl(0, "ModeMsg", { fg = c.status, bg = "NONE", ctermfg = 153, ctermbg = "NONE" })
   end
   clear_lualine_backgrounds()
   -- Match nvim's visual-selection treatment: muted slate rather than the
   -- colorscheme's brighter blue, with the selected text kept bold.
-  vim.api.nvim_set_hl(0, "Visual", { bg = "#45475B", bold = true })
-  vim.api.nvim_set_hl(0, "VisualNOS", { bg = "#45475B", bold = true })
-  for level, color in ipairs(markdown_heading_colors) do
+  vim.api.nvim_set_hl(0, "Visual", { bg = c.selected, bold = true })
+  vim.api.nvim_set_hl(0, "VisualNOS", { bg = c.selected, bold = true })
+  for level, color in ipairs(c.headings) do
     -- Keep six-level title text and source syntax colours without rendering a
     -- coloured title strip.
     vim.api.nvim_set_hl(0, "RenderMarkdownH" .. level, { fg = color })
@@ -416,24 +441,49 @@ local function make_transparent()
   end
   vim.api.nvim_set_hl(0, "RenderMarkdownCode", { bg = "NONE" })
   vim.api.nvim_set_hl(0, "RenderMarkdownCodeInline", { bg = "NONE" })
-  vim.api.nvim_set_hl(0, "RenderMarkdownIndent", { fg = "#45475B", bg = "NONE" })
+  vim.api.nvim_set_hl(0, "RenderMarkdownIndent", { fg = c.separator, bg = "NONE" })
 end
 
 local transparent_group = vim.api.nvim_create_augroup("lazyvim_transparent_background", { clear = true })
 
-vim.api.nvim_create_autocmd({ "ColorScheme", "VimEnter" }, {
+-- Neovim reads the ANSI palette once at TermOpen. Keep overrides buffer-local
+-- so opening a light terminal never changes later dark sessions.
+vim.api.nvim_create_autocmd("TermOpen", {
   group = transparent_group,
-  callback = make_transparent,
+  callback = function(event)
+    if not palette.managed() or not palette.get().light then
+      return
+    end
+    local a = palette.latte_accents
+    local colors = { a.red, a.green, a.yellow, a.blue, a.mauve, a.teal }
+    for i, color in ipairs(colors) do
+      vim.b[event.buf]["terminal_color_" .. i] = color
+      vim.b[event.buf]["terminal_color_" .. (i + 8)] = color
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = transparent_group,
+  callback = function()
+    palette.capture()
+    apply_highlights()
+  end,
+})
+
+vim.api.nvim_create_autocmd("VimEnter", {
+  group = transparent_group,
+  callback = apply_highlights,
 })
 
 vim.api.nvim_create_autocmd("User", {
   group = transparent_group,
   pattern = "VeryLazy",
   callback = function()
-    make_transparent()
+    apply_highlights()
     -- Lualine is also loaded by VeryLazy and can define its segment groups
     -- after this event callback. Reapply once those groups exist.
-    vim.defer_fn(make_transparent, 50)
+    vim.defer_fn(apply_highlights, 50)
   end,
 })
 
@@ -447,7 +497,7 @@ local function schedule_refresh()
   pending_refresh = true
   vim.schedule(function()
     pending_refresh = false
-    make_transparent()
+    apply_highlights()
   end)
 end
 
@@ -468,7 +518,7 @@ vim.api.nvim_create_autocmd("User", {
 -- Lualine creates mode and transition groups during rendering. One delayed
 -- scan covers a burst of related window, buffer and mode changes.
 local pending_statusline = false
-vim.api.nvim_create_autocmd({ "ModeChanged", "BufEnter", "WinEnter", "VimResized" }, {
+vim.api.nvim_create_autocmd({ "ColorScheme", "ModeChanged", "BufEnter", "WinEnter", "VimResized" }, {
   group = transparent_group,
   callback = function()
     if pending_statusline then
@@ -495,15 +545,19 @@ vim.api.nvim_create_autocmd("BufEnter", {
   callback = function(args)
     if vim.bo[args.buf].filetype == "markdown" then
       -- render-markdown attaches asynchronously after the buffer is entered.
-      vim.defer_fn(make_transparent, 50)
+      vim.defer_fn(apply_highlights, 50)
     end
   end,
 })
 
 -- Apply once in case this file is sourced after the colorscheme has loaded.
-make_transparent()
+apply_highlights()
 
 return {
+  {
+    "mason-org/mason.nvim",
+    opts = { ui = { backdrop = 100, border = "rounded" } },
+  },
   {
     "nvim-tree/nvim-web-devicons",
     lazy = true,
@@ -556,6 +610,8 @@ return {
     end,
     opts = {
       picker = {
+        -- Keep the area outside rounded picker borders at the editor brightness.
+        layouts = { default = { layout = { backdrop = false } } },
         icons = {
           files = {
             dir = " ",
@@ -590,6 +646,9 @@ return {
         style = "minimal",
       },
       styles = {
+        -- A dimmed backdrop exposes the rectangular grid outside rounded
+        -- borders. Explicit styles (e.g. Zen) can still opt into dimming.
+        float = { backdrop = false },
         -- Dashboard keeps its own window highlight mapping. Map its empty
         -- statusline row to Normal so the homepage does not inherit the
         -- opaque global StatusLine background.
@@ -599,8 +658,7 @@ return {
           },
         },
         notification = {
-          -- winblend is a transparency percentage: 100 makes the notification
-          -- surface fully transparent while its text and border stay visible.
+          -- Keep minimal notifications over the underlying editor surface.
           wo = { winblend = 100 },
         },
         lazygit = {

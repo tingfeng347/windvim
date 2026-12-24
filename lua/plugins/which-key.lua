@@ -12,6 +12,8 @@ return {
   {
     "folke/which-key.nvim",
     opts = {
+      -- Neovim normalizes the literal pipe to <Bar> in keymap listings.
+      icons = { keys = { Bar = "|" } },
       spec = {
         -- Bottom terminals and the centered floating terminal.
         { "<leader>t", group = "terminal", icon = { icon = " ", color = "cyan" } },

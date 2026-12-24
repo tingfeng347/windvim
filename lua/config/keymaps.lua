@@ -11,3 +11,7 @@ end, { desc = "Bottom Terminal (Root Dir)" })
 vim.keymap.set("n", "<leader>tT", function()
   Snacks.terminal()
 end, { desc = "Bottom Terminal (cwd)" })
+
+vim.keymap.set("n", "<leader>uC", function()
+  require("windvim.settings.ui").open(false, true)
+end, { desc = "Colorschemes" })

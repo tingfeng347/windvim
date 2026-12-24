@@ -18,6 +18,7 @@ return {
       {
         "<leader>tp",
         function()
+          local size = require("windvim.settings.store").get("terminal.size") / 100
           Snacks.terminal.focus(nil, {
             cwd = LazyVim.root(),
             -- separate id, otherwise the float would reuse the bottom terminal
@@ -29,8 +30,8 @@ return {
               -- terminal float has no border by default. Keep it consistent
               -- with the other floating windows (Snacks picker, LazyGit).
               border = "rounded",
-              width = 0.85,
-              height = 0.85,
+              width = size,
+              height = size,
             },
           })
         end,
