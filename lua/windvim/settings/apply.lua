@@ -30,6 +30,7 @@ end
 
 -- Loaded after LazyVim's defaults and before filetype-specific options.
 function M.setup()
+  require("windvim.settings.runtime").start()
   defaults =
     { number = vim.o.number, relativenumber = vim.o.relativenumber, wrap = vim.o.wrap, format = vim.g.autoformat }
   local values = store.snapshot()

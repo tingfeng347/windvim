@@ -1,5 +1,34 @@
 # 项目标识与 README
 
+## 2026-11-25 · 浮动终端的 Esc 与 CLI 分离
+
+- 目标：在 `<Space>tp` 中运行 Codex 时，返回编辑器不向 CLI 发送 Esc、不打断任务；CLI 自己仍能接收单次和连续 Esc。
+- 原因：Snacks 默认 `term_normal` 在第一次 Esc 时立即转发给 PTY，200ms 内的第二次 Esc 才执行 `stopinsert`；因此用双 Esc 返回 Neovim 之前，CLI 已经收到一次 Esc。
+- 实现：仅在浮动终端的 `win.keys` 设置 `term_normal = false`，Esc 完整交给 CLI；沿用 LazyVim 的 `Ctrl+/` / `Ctrl+_` 隐藏浮窗，`<Space>tp` 恢复原进程。`Ctrl+\`、`Ctrl+n` 仍为终端普通模式入口，随后可按 `q` 隐藏。底部终端与 Sidekick 不变。
+- 验收入口：`uv run --with pynvim python tests/test_terminal.py -v`，真实 Neovim UI + Snacks + LazyVim 映射 + 原始 PTY 接收器；模型请求不在验证范围内。修复前三次 Esc 仅收到两次并进入普通模式，断言失败；修复后三次全部传入且维持终端模式。`Ctrl+/` / `Ctrl+_` 隐藏及重开不发送输入、保留相同进程和缓冲区，原生 `Ctrl+\`、`Ctrl+n` 后按 `q` 仍可隐藏。
+- 检查：32 个 Lua / 3 个 JSON 与 `git diff --check` 通过；全量 48 项测试中 46 项通过，下载目录清理测试的 7 个子场景失败，另有 1 项首次启动测试超时。这两项在修改前 `7722b2b` 的隔离源码副本中原样复现，日志位于忽略目录 `.tests/terminal/baseline.log`，本轮不修改安装和启动逻辑。按规范与需求直接自审，不使用独立代理。
+- 状态：映射与中英文使用文档完成；本机仅同步 `~/.config/windvim/lua/plugins/terminal.lua`，同步前确认与仓库原版一致，同步后逐字节核对，并对安装后的文件重跑 PTY 回归通过。备份位于 `~/.config/windvim.backups/20261125-105704/lua/plugins/terminal.lua`；新映射重启 WindVim 后生效，当前会话已可直接用 `Ctrl+/` 隐藏，等 CLI 任务完成后再重启。
+
+## 2026-11-18 · 右侧 CLI 面板的鼠标与 PTY 尺寸
+
+- 目标：右侧终端面板里滚轮/拖动只滚动 CLI 的对话，面板画面本身不被 Neovim 推走或选中；顺手修掉 CLI 只画上半屏、下方留白的状态。
+- 原因：面板在 Neovim 的终端普通模式（按过 `Esc`，或焦点在编辑器窗口）时，鼠标事件由 Neovim 处理：滚轮滚动终端缓冲区的视口、左键拖动变成可视模式选区，CLI 收不到事件。Codex 0.169.1 的 TUI 自带指针捕获（拖选复制），事件到不了它这里就什么都不滚。
+- 实现（`lua/plugins/sidekick.lua`）：
+  - `sidekick_terminal` 缓冲区在普通模式下把 `<ScrollWheelUp/Down>`、`<LeftMouse>` 重放给 CLI：先 `startinsert` 回到终端模式，再按原屏幕坐标调用 `nvim_input_mouse`，恢复 Neovim 原本的转发路径。
+  - 新增 `sync_panel_size`：面板缓冲区行数少于窗口高度（全屏 TUI 应恰好填满 PTY）时用 `jobresize` 把窗口尺寸重新推给 PTY，CLI 随即重绘整个面板；挂在 `BufWinEnter`/`WinClosed`/`WinResized`/`VimResized` 上。
+- 验证：真实 WindVim 配置 + tmux 200×70 中，启用鼠标的假 TUI 在按 `Esc` 后收到 `<64;17;20M`（滚轮）与 `<0;27;25M`（左键）；真实 `codex resume --last`（v0.169.1）在普通模式下滚轮能上滚对话，出现 `↓ Back to bottom · esc`。PTY 尺寸失配用 `jobresize` 人为制造（68×66 → 20×30），修复前画面停在左上留白，`jobresize` 与「窗口高度 −1/+1 + redraw」都能让 CLI 重绘满屏，最终采用前者（无闪烁）。
+- 状态：仓库与本机 `~/.config/windvim` 同步；备份 `~/.config/windvim.backups/20261118-105833/lua/plugins/sidekick.lua`。已开着的 CLI 会话不需要重启，新映射对现有缓冲区生效（FileType 在面板创建时挂载，重启 WindVim 后同样生效）。
+
+## 2026-11-08 · Claude 侧栏底部空白
+
+- 目标：右侧 Claude 的输入框和状态栏固定在面板底部；修复仓库并同步本机配置。
+- 原因：Claude 经典渲染模式将短会话和输入框从顶部连续排列；实机窗口与 PTY 均为 25 × 57，空白并非尺寸不同步。真实附加 UI 的独立 Sidekick/Claude 复现中，25 行面板下方有 14 行空白。
+- 实现：通过 Sidekick 的 Claude 工具环境启用 `CLAUDE_CODE_NO_FLICKER=1`，使用官方全屏渲染；只作用于 WindVim 启动的 Claude。
+- 验收入口：`uv run --with pynvim python .tests/sidekick/run.py`，使用已安装 Sidekick 与真实 Claude v2.1.311，只检查欢迎页，不提交模型请求。修复前断言失败（14 行底部空白）；使用安装后的配置复验，初始、缩小至 15 行、放大至 30 行、隐藏/重开、三面板及恢复两面板这六种场景均为 0 行底部空白。隐藏/重开未重启进程，三面板保持同列堆叠。
+- 验证：32 个 Lua 文件与 3 个 JSON 检查、`git diff --check` 通过；真实附加 UI 导出的 `.tests/sidekick/after.png` 已查看，输入框和状态栏位于面板底部。规范与需求自审通过。
+- 状态：代码与本机同步完成；仅部署变动的 `lua/plugins/sidekick.lua`，逐字节核对一致，保留本机较新的插件锁定版本。原文件备份为 `~/.config/windvim.backups/20261108-092330/sidekick.lua`。已有会话仍使用旧渲染模式，需重启 WindVim 并重新启动 Claude 会话；保留当前未提交的输入。
+- 依据：[Claude 官方全屏渲染文档](https://code.claude.com/docs/en/fullscreen)说明输入框固定在底部，支持通过此环境变量启用。
+
 ## 2026-10-31 · 原生右键菜单文字透叠修复
 
 - 用户截图显示原生 PopUp 菜单文字与底层代码重叠；目标是右键菜单有完整不透明背景，编辑区和 Blink 补全外观保持原样。

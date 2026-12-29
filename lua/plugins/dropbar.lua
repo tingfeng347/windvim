@@ -1,7 +1,7 @@
 -- Breadcrumbs in the Winbar: README.md > H1 > H2 > current Markdown heading.
 -- This mirrors the Dropbar setup in the separate nvim configuration.
 -- Start hidden; toggle it in normal mode with <leader>uB (Space u B).
-vim.g.dropbar_enabled = false
+vim.g.dropbar_enabled = require("windvim.settings.runtime").value("ui.crumbs", false)
 
 return {
   {

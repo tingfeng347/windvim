@@ -1,5 +1,17 @@
 # 用户原始输入
 
+## 2026-11-18 · 右侧终端被拖动
+
+> [Image #1] 现在的windvim右边的终端应该是拖动滚动对话的，现在界面可以拖动了，界面不要拖动，修复
+
+截图：Codex 面板（`~/code/self_project/dsh-vscode…`）画面只占上半部、下方留白，带 `New activity · ↓ Back to bottom · esc` 提示。
+
+## 2026-11-08 · Claude 侧栏底部空白
+
+> [Image #1] windvim的右边的终端界面的claude下边有空白，本地的仓库的windvim修复一下，然后本地也同步一下
+
+附件：`/var/folders/hd/zvq01dtn4ws974b1s1_v83p40000gn/T/codex-clipboard-5BcSq7.png`。
+
 ## 2026-10-31 · 右键菜单透明问题
 
 > [Image #1]右键的选择框里面的背景会透过去，导致重修复
@@ -106,3 +118,7 @@
 ## 2026-12-16 · Windows 使用
 
 > 我想在window上也能使用，功能和界面和原来一样，如何解决
+
+## 2026-11-25 · 浮动终端与 Codex 的 Esc 冲突
+
+> 现在windvim的空格+t p启动codex后esc返回会和tp的返回冲突，导致打断，如何解决

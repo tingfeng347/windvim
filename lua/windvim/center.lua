@@ -149,6 +149,8 @@ function M.page()
         vim.cmd("checkhealth")
       end,
     },
+    { key = "i", label = t("导入偏好到草稿", "Import preferences into draft") },
+    { key = "e", label = t("导出当前偏好", "Export preferences") },
     { key = "d", label = t("重新检查", "Refresh") },
   }
   if #missing > 0 then

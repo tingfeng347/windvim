@@ -1,3 +1,4 @@
+require("windvim.terminal_background").setup()
 local settings = require("windvim.settings.store")
 local theme = settings.get("appearance.theme")
 if theme == "light" or theme == "dark" then

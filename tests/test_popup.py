@@ -30,6 +30,13 @@ local function link_labels()
   end
 end
 link_labels()
+-- Exercise the Kitty highlights separately from the real TTY detection and
+-- display test in check_kitty_transparency.py.
+require("windvim.terminal_background").windows = function() return false end
+local kitty = require("windvim.kitty")
+assert(not kitty.available())
+kitty.available = function() return true end
+kitty.setup = function() end
 vim.g.colors_name = "catppuccin-mocha"
 dofile("lua/plugins/transparent.lua")
 local function check()
@@ -142,20 +149,26 @@ for _, bg in ipairs({"light", "dark", "light"}) do
       local ratio = (math.max(fg, surface) + 0.05) / (math.min(fg, surface) + 0.05)
       assert(ratio >= 4.5, name .. " contrast " .. ratio)
     end
-    local base = hl("Normal").bg
-    assert(base == 0xeff1f5 and hl("BlinkCmpMenu").bg == base)
+    -- Measure foreground contrast against a light terminal with Latte's base.
+    local base = 0xeff1f5
+    assert(not hl("Normal").bg and not hl("BlinkCmpMenu").bg)
+    assert(hl("Pmenu").bg == base and hl("Visual").bg == 0xdce0e8)
     local store = require("windvim.settings.store")
     vim.api.nvim_set_hl(0, "lualine_a_normal", {fg=0xe6e9ef, bg=0x1a59d7})
     vim.api.nvim_exec_autocmds("ModeChanged", {})
     vim.wait(150, function() return false end)
     assert(not hl("lualine_a_normal").bg and hl("lualine_a_normal").fg == 0x4c4f69)
-    assert(not hl("StatusLine").bg and hl("Normal").bg == base and hl("NormalFloat").bg == base)
+    assert(not hl("StatusLine").bg and not hl("Normal").bg and not hl("NormalFloat").bg)
     store.preview = false
+    vim.api.nvim_exec_autocmds("ColorScheme", {})
+    assert(hl("Normal").bg == base and hl("NormalFloat").bg == base and hl("BlinkCmpMenu").bg == base)
     vim.api.nvim_set_hl(0, "lualine_a_normal", {fg=0xe6e9ef, bg=0x1a59d7})
     vim.api.nvim_exec_autocmds("ModeChanged", {})
     vim.wait(150, function() return false end)
     assert(hl("lualine_a_normal").bg == 0x1a59d7 and hl("lualine_a_normal").fg == 0xe6e9ef)
     store.preview = true
+    vim.api.nvim_exec_autocmds("ColorScheme", {})
+    assert(not hl("Normal").bg and not hl("NormalFloat").bg and not hl("BlinkCmpMenu").bg)
     vim.api.nvim_exec_autocmds("ModeChanged", {})
     vim.wait(150, function() return false end)
     assert(not hl("lualine_a_normal").bg)

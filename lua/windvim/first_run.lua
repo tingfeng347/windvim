@@ -14,6 +14,7 @@ function M.start()
   vim.opt.shortmess:append("I")
   vim.o.termguicolors = true
   vim.g.windvim_installing = true
+  require("windvim.kitty").setup()
   local screen = require("windvim.install_screen")
   local log = vim.fn.stdpath("state") .. "/install.log"
   vim.fn.mkdir(vim.fn.fnamemodify(log, ":h"), "p")

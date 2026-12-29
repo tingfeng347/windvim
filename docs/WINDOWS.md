@@ -2,7 +2,7 @@
 
 [返回首页](../README.md) · [通用快捷键与 AI 使用说明](USAGE.md)
 
-Windows 复用同一套 Lua 配置和插件锁文件：中文 / English 切换、彩色动态首页、Catppuccin 透明主题、文件树、搜索、补全、Markdown、浮动终端和右侧 AI 面板共用原有实现。平台适配集中在安装器、启动器、PowerShell 终端和首次安装进程。
+Windows 复用同一套 Lua 配置和插件锁文件：中文 / English 切换、彩色动态首页、Catppuccin 明暗主题、文件树、搜索、补全、Markdown、浮动终端和右侧 AI 面板共用原有实现。平台适配集中在安装器、启动器、PowerShell 终端和首次安装进程。
 
 ## 安装
 
@@ -38,7 +38,7 @@ cd windvim
 
 ## 保持界面和操作一致
 
-- Windows Terminal 选择 Nerd Font，字号、配色、背景色和不透明度与原终端一致。透明主题会透出终端背景，实际颜色受终端设置影响。字体可按需用 `scoop bucket add nerd-fonts`、`scoop install nerd-fonts/JetBrainsMono-NF` 安装。
+- Windows Terminal 选择 Nerd Font，字号、配色、背景色和不透明度与原终端一致。透明与模糊交给 Windows Terminal 的[原生亚克力效果](TRANSPARENCY.md#windows-terminal)，WindVim 不提供重复开关。字体可按需用 `scoop bucket add nerd-fonts`、`scoop install nerd-fonts/JetBrainsMono-NF` 安装。
 - 中文字形需要可用的中文字体；图标显示方框时检查终端实际使用的字体。
 - 底部与浮动终端使用 PowerShell 7，`:!` 命令输出按 UTF-8 处理。Windows 终端运行 PowerShell 命令，Linux 命令在 WSL 使用。
 - AI CLI 需在 Windows 普通终端中可运行并完成登录，然后用 `<Space>as` 选择。右侧堆叠与快捷键共用原有实现。安装器不复制 WSL / Linux 的工具或登录状态。

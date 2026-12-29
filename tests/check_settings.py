@@ -63,10 +63,31 @@ with tempfile.TemporaryDirectory() as tmp:
         keys('w')
         wait(lambda: '偏好设置' in text())
         center = n.current.window.handle
-        assert '插件维护' in text() and '外观与界面' in text()
+        assert '插件维护' in text() and '外观与主题' in text()
+        keys('<Left><Right>')
+        assert n.current.window.handle == center and '更新插件' in text()
         keys('s')
         wait(lambda: '颜色主题' in text())
+        keys('<CR>j')
+        wait(lambda: n.options['background'] == 'light')
+        keys('<Left><Right>')
+        wait(lambda: n.options['background'] == 'dark')
+        assert '未保存' not in text() and '← → 跳转' in text()
         assert n.current.window.handle == center
+        def click(label, column):
+            line = next(i for i, row in enumerate(n.current.buffer[:]) if label in row)
+            top, left = n.api.win_get_position(0)
+            n.api.input_mouse('left', 'press', '', 0, top + line + 1, left + column)
+            n.api.input_mouse('left', 'release', '', 0, top + line + 1, left + column)
+            time.sleep(.12)
+
+        click('输入与补全', 5)
+        wait(lambda: '自动弹出补全' in text())
+        click('自动弹出补全', 26)
+        wait(lambda: '未保存' in text() and '○ 关' in text())
+        keys('r')
+        click('外观与主题', 5)
+        keys('l')
         keys('<CR>j<CR>')
         wait(lambda: n.options['background'] == 'light')
         assert not path.exists()
@@ -80,16 +101,29 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda: n.options['background'] == 'dark' and n.current.buffer.options['filetype'] == 'snacks_dashboard')
         assert not path.exists()
         n.command('WindVimSettings')
-        keys('<CR>j<CR>j<CR>j<CR>')
+        keys('<CR>j<CR>')
         assert n.options['background'] == 'light'
-        assert 'bg' not in n.api.get_hl(0, {'name': 'Normal', 'link': False})
+        def surface(group):
+            return n.api.get_hl(0, {'name': group, 'link': False}).get('bg')
+        for name in ('Normal', 'NormalFloat', 'SnacksDashboardNormal', 'BlinkCmpMenu'):
+            assert surface(name) == 0xeff1f5, (name, surface(name))
+        assert surface('Pmenu') == 0xeff1f5 and surface('Visual') is not None
+        native_windows = os.name == 'nt' or bool(os.environ.get('WT_SESSION'))
+        if native_windows:
+            assert '透明背景' not in text()
+        else:
+            assert '透明背景' in text() and 'Kitty 透明背景' not in text()
+            keys('j<CR>k<CR>')
+            wait(lambda: surface('Normal') == surface('NormalFloat') == 0xeff1f5)
+            keys('<CR>k<CR>')
+            assert surface('Normal') == surface('NormalFloat') == 0xeff1f5
         n.command('close!')
         assert n.options['background'] == 'dark' and not path.exists()
         n.command('WindVimSettings')
-        keys('<CR>j<CR>jj<CR>j<CR>j<CR>s')
+        keys('<CR>j<CR>' + ('j' if native_windows else 'jj') + '<CR>j<CR><Tab>j<CR><CR>s')
         wait(lambda: 'Settings' in text())
         n.ui_try_resize(60, 18)
-        wait(lambda: n.current.window.width == 56)
+        wait(lambda: n.current.window.width == 48)
         keys('/')
         wait(lambda: n.funcs.mode() == 'i')
         keys('终端<CR>')
@@ -129,7 +163,7 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda: n.current.buffer.options['filetype'] == 'snacks_dashboard')
         n.command('WindVimSettings')
         assert 'Settings' in text()
-        keys('<Tab>j<CR><CR>j<CR>j<CR>j<CR>sq')
+        keys('<Tab>jjj<CR><CR>j<CR>j<CR>j<CR>sq')
         sample = Path(tmp) / 'settings-sample.lua'
         sample.write_text('hello\n')
         n.command('edit ' + n.funcs.fnameescape(str(sample)))
@@ -152,7 +186,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert all(w.buffer.options['filetype'] != 'snacks_win_backdrop' for w in n.windows)
         assert bg('SnacksTitle') == bg('SnacksPickerBoxBorder') == bg('SnacksPickerPreviewTitle') == bg('Normal')
         keys('<Esc><Esc>')
-        wait(lambda: n.current.buffer.name == str(sample))
+        wait(lambda: Path(n.current.buffer.name).resolve() == sample.resolve())
         n.ui_try_resize(110, 38)
         wait(lambda: n.options['columns'] == 110)
         keys(' tp')
@@ -214,9 +248,54 @@ with tempfile.TemporaryDirectory() as tmp:
             assert bg('Normal') == surface and bg('lualine_a_normal') is not None, scheme
             assert not n.exec_lua('return require("windvim.palette").get().transparent')
         n.command('colorscheme catppuccin-latte')
-        assert bg('Normal') is None
+        assert bg('Normal') == 0xeff1f5
         print('PASS: native themes retain their backgrounds even with transparency enabled')
         print('PASS: theme picker, filtering, preview, rollback and persisted scheme')
         print('PASS: manager, previews, discard, resize, search, language, restart, editor and terminal')
+    finally:
+        close()
+
+    # Start with non-default preferences in an isolated state. Inspect the merged
+    # plugin options, including values that would be lost by Lua's "or" idiom.
+    path.write_text(json.dumps({'version': 1, 'overrides': {
+        'ui.tabs': 0, 'ui.status': 0, 'ui.crumbs': True, 'ui.indent': False, 'ui.scroll': False,
+        'home.keys': 'compact', 'home.logo': False, 'home.stats': False, 'editor.column': 88,
+        'editor.scrolloff': 9, 'indent.shiftwidth': 6, 'search.wrapscan': False,
+        'git.delete': '_', 'git.delay': 888, 'cmp.menu': False, 'cmp.pairs': False,
+        'cmp.tab': False, 'cmp.docs': False, 'cmp.delay': 99, 'ai.copilot': False,
+        'diag.virtual_text': False, 'diag.level': 'WARN', 'md.heading': 'full',
+        'md.pipe_table': False, 'md.source': False, 'notify.timeout': 6000,
+        'notify.cmdline': 'cmdline', 'notify.delay': 700, 'terminal.height': 35,
+        'terminal.cwd': 'cwd',
+    }}))
+    start()
+    try:
+        n.exec_lua("""
+          local function opts(name)
+            return require('lazy.core.plugin').values(require('lazy.core.config').plugins[name],'opts',false)
+          end
+          local snacks=opts('snacks.nvim')
+          assert(#snacks.dashboard.preset.keys==5 and #snacks.dashboard.sections==3)
+          assert(snacks.notifier.timeout==6000 and not snacks.indent.enabled and not snacks.scroll.enabled)
+          local c=opts('blink.cmp')
+          assert(c.completion.menu.auto_show==false and c.completion.menu.auto_show_delay_ms==99)
+          assert(c.completion.documentation.auto_show==false and c.keymap['<Tab>'][1]=='snippet_forward')
+          assert(not vim.tbl_contains(c.sources.default,'copilot'))
+          local md=opts('render-markdown.nvim')
+          assert(md.heading.width=='full' and md.pipe_table.enabled==false and vim.tbl_contains(md.render_modes,'i'))
+          local git=opts('gitsigns.nvim')
+          assert(git.signs.delete.text=='_' and git.current_line_blame_opts.delay==888)
+          local diag=opts('nvim-lspconfig').diagnostics
+          assert(diag.virtual_text==false and diag.signs.severity.min==vim.diagnostic.severity.WARN)
+          assert(opts('noice.nvim').cmdline.view=='cmdline' and opts('which-key.nvim').delay==700)
+          assert(vim.g.dropbar_enabled and vim.g.minipairs_disable and not vim.o.wrapscan)
+          assert(require('windvim.settings.runtime').terminal(true).win.height==0.35)
+        """)
+        n.command('enew')
+        wait(lambda: n.options['laststatus'] == 0 and n.options['showtabline'] == 0)
+        assert n.current.window.options['colorcolumn'] == '88'
+        assert n.current.buffer.options['shiftwidth'] == 6
+        assert not n.vvars['errmsg'], n.vvars['errmsg']
+        print('PASS: dashboard, native options, completion, diagnostics, Git, Markdown and notifications')
     finally:
         close()

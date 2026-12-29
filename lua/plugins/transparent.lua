@@ -1,4 +1,6 @@
 local palette = require("windvim.palette")
+require("windvim.kitty").setup()
+
 -- Follow the active theme unless the user explicitly overrides transparency.
 local transparent_groups = {
   "Normal",
@@ -206,7 +208,7 @@ end
 
 local function clear_lualine_backgrounds()
   local c = palette.get()
-  if not c.transparent_statusline then
+  if not c.transparent then
     return
   end
   local function clear_statusline_group(group)

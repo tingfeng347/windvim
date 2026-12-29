@@ -31,7 +31,7 @@ It runs as the separate `windvim` application alongside your existing Neovim or 
 - **Chinese / English UI**: switch the dashboard, key hints, plugin manager and common pickers at any time. Your choice is saved; file contents, paths and commands stay intact.
 - **AI CLI sidebars**: use installed tools such as Codex and Claude through Sidekick, with multiple panels stacked in one column.
 - **Terminals and navigation**: a centered floating terminal, file explorer, project search, Bufferline and Dropbar, with familiar LazyVim controls.
-- **Custom visuals**: a transparent Catppuccin theme, Markdown rendering and an animated dashboard with a colorful W, shaded wind rings and moving particles.
+- **Custom visuals**: light and dark Catppuccin themes with [terminal-native transparency](docs/TRANSPARENCY.md), Markdown rendering and an animated dashboard with a colorful W, shaded wind rings and moving particles.
 - **Independent configuration**: the installer protects existing directories and backs them up before an explicit overwrite. Themes, keymaps and the local translation layer are easy to customize.
 
 ![WindVim animated dashboard in English](docs/screenshots/dashboard-animation-en.gif)
