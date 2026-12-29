@@ -32,6 +32,12 @@ return {
               border = "rounded",
               width = size,
               height = size,
+              keys = {
+                -- Keep Esc for TUIs such as Codex. Snacks' double-Esc escape
+                -- forwards the first Esc, which can interrupt a running task.
+                -- Hide with Ctrl+/; use Ctrl-\ Ctrl-N for terminal normal mode.
+                term_normal = false,
+              },
             },
           })
         end,

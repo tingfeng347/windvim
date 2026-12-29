@@ -1,5 +1,14 @@
 # 项目标识与 README
 
+## 2026-11-25 · 浮动终端的 Esc 与 CLI 分离
+
+- 目标：在 `<Space>tp` 中运行 Codex 时，返回编辑器不向 CLI 发送 Esc、不打断任务；CLI 自己仍能接收单次和连续 Esc。
+- 原因：Snacks 默认 `term_normal` 在第一次 Esc 时立即转发给 PTY，200ms 内的第二次 Esc 才执行 `stopinsert`；因此用双 Esc 返回 Neovim 之前，CLI 已经收到一次 Esc。
+- 实现：仅在浮动终端的 `win.keys` 设置 `term_normal = false`，Esc 完整交给 CLI；沿用 LazyVim 的 `Ctrl+/` / `Ctrl+_` 隐藏浮窗，`<Space>tp` 恢复原进程。`Ctrl+\`、`Ctrl+n` 仍为终端普通模式入口，随后可按 `q` 隐藏。底部终端与 Sidekick 不变。
+- 验收入口：`uv run --with pynvim python tests/test_terminal.py -v`，真实 Neovim UI + Snacks + LazyVim 映射 + 原始 PTY 接收器；模型请求不在验证范围内。修复前三次 Esc 仅收到两次并进入普通模式，断言失败；修复后三次全部传入且维持终端模式。`Ctrl+/` / `Ctrl+_` 隐藏及重开不发送输入、保留相同进程和缓冲区，原生 `Ctrl+\`、`Ctrl+n` 后按 `q` 仍可隐藏。
+- 检查：32 个 Lua / 3 个 JSON 与 `git diff --check` 通过；全量 48 项测试中 46 项通过，下载目录清理测试的 7 个子场景失败，另有 1 项首次启动测试超时。这两项在修改前 `7722b2b` 的隔离源码副本中原样复现，日志位于忽略目录 `.tests/terminal/baseline.log`，本轮不修改安装和启动逻辑。按规范与需求直接自审，不使用独立代理。
+- 状态：映射与中英文使用文档完成；本机仅同步 `~/.config/windvim/lua/plugins/terminal.lua`，同步前确认与仓库原版一致，同步后逐字节核对，并对安装后的文件重跑 PTY 回归通过。备份位于 `~/.config/windvim.backups/20261125-105704/lua/plugins/terminal.lua`；新映射重启 WindVim 后生效，当前会话已可直接用 `Ctrl+/` 隐藏，等 CLI 任务完成后再重启。
+
 ## 2026-11-18 · 右侧 CLI 面板的鼠标与 PTY 尺寸
 
 - 目标：右侧终端面板里滚轮/拖动只滚动 CLI 的对话，面板画面本身不被 Neovim 推走或选中；顺手修掉 CLI 只画上半屏、下方留白的状态。

@@ -227,6 +227,8 @@ Leader 键是 **空格**。大多数行为沿用 [LazyVim 默认快捷键](https
 | `<Space>ap` | Sidekick 提示词 |
 | `:Lazy` / `:LazyExtras` | 插件管理 / LazyVim Extras |
 
+在 `<Space>tp` 浮动终端中运行 Codex 等交互式 CLI 时，`Esc`（包括连按）都交给 CLI 使用。返回编辑器请按 `Ctrl+/` 隐藏浮窗，再按 `<Space>tp` 恢复原会话；不要用 Esc 返回编辑器，以免中断 CLI 的任务。需要进入终端普通模式以选择或复制文本时，依次按 `Ctrl+\`、`Ctrl+n`，之后按 `i` 继续输入，或按 `q` 隐藏浮窗。浮动终端已关闭 Snacks 默认的双 Esc 返回普通模式映射，底部终端与右侧 Sidekick 面板不受影响。
+
 临时英文启动：`LAZYVIM_LANGUAGE=en windvim`。完全禁用汉化：将 `lua/plugins/i18n.lua` 中的 `enabled` 设为 `false`，重新安装配置并重启。详细覆盖范围与自定义词典见 [汉化插件说明](../local-plugins/lazyvim-i18n.nvim/README.md)。
 
 ## 更新、定制与卸载
