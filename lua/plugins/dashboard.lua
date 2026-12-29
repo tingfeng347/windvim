@@ -19,7 +19,16 @@ return {
   {
     "folke/snacks.nvim",
     config = function(_, opts)
-      logo.setup()
+      local get = require("windvim.settings.runtime").value
+      local sections = opts.dashboard.sections
+      if get("home.stats") == false then
+        table.remove(sections, 4)
+      end
+      if get("home.logo") == false then
+        table.remove(sections, 2)
+      else
+        logo.setup()
+      end
       require("snacks").setup(opts)
 
       local D = require("snacks.dashboard").Dashboard
@@ -31,9 +40,7 @@ return {
       -- throws "Invalid window id". Fix it here instead of editing the plugin
       -- source, so `:Lazy update` keeps working.
       local function dashboard_active(self)
-        return self.win
-          and vim.api.nvim_win_is_valid(self.win)
-          and vim.api.nvim_win_get_buf(self.win) == self.buf
+        return self.win and vim.api.nvim_win_is_valid(self.win) and vim.api.nvim_win_get_buf(self.win) == self.buf
       end
 
       local orig_size = D.size

@@ -178,7 +178,7 @@ local function place_panel(terminal)
     end
     local width = math.max(20, math.min(sidebar, vim.o.columns - sidebar * vim.tbl_count(cols) - 20))
 
-    terminal.opts.layout = "right"
+    terminal.opts.layout = require("windvim.settings.runtime").value("ai.side", "right")
     terminal.opts.split = {
       win = candidates[1],
       width = width,
@@ -196,7 +196,7 @@ local function place_panel(terminal)
   -- window, closed when the panel was hidden) was then handed to
   -- `nvim_open_win`, which raised "Invalid window id".
   local Config = require("sidekick.config")
-  terminal.opts.layout = Config.cli.win.layout
+  terminal.opts.layout = require("windvim.settings.runtime").value("ai.side", Config.cli.win.layout)
   terminal.opts.split = vim.deepcopy(Config.cli.win.split or {})
   local num, den = settings.get("ai.width"):match("(%d+)/(%d+)")
   terminal.opts.split.width = tonumber(num) / tonumber(den)
@@ -205,6 +205,15 @@ end
 return {
   {
     "folke/sidekick.nvim",
+    keys = {
+      {
+        "<leader>aa",
+        function()
+          require("sidekick.cli").toggle(require("windvim.settings.runtime").value("ai.cli"))
+        end,
+        desc = "Sidekick Toggle CLI",
+      },
+    },
     init = function()
       -- sidekick opens a window for a panel on every `open_win`, also when a
       -- hidden panel is shown again. The window we split the last time is long

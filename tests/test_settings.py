@@ -185,6 +185,168 @@ assert(host.enabled(true,false) and not host.enabled(true,true))
 assert(not host.enabled(false,false))
 """)
 
+    def test_manager_layout_on_resize(self):
+        self.run_lua('''
+vim.o.columns, vim.o.lines = 110, 34
+require('windvim.settings.ui').open()
+local function check(width, height, col, row)
+  local win = vim.api.nvim_get_current_win()
+  local cfg = vim.api.nvim_win_get_config(win)
+  assert(cfg.width == width and cfg.col == col, vim.inspect(cfg))
+  assert(cfg.height == height and cfg.row == row, vim.inspect(cfg))
+  assert(vim.api.nvim_buf_line_count(0) == height)
+  assert(row + height + 2 <= vim.o.lines)
+end
+check(88, 27, 10, 2)
+vim.o.columns, vim.o.lines = 171, 49
+vim.api.nvim_exec_autocmds('VimResized', {})
+check(136, 39, 16, 4)
+vim.o.columns, vim.o.lines = 76, 24
+vim.api.nvim_exec_autocmds('VimResized', {})
+check(60, 19, 7, 1)
+vim.api.nvim_win_close(0, true)
+''')
+
+    def test_manager_long_lists(self):
+        self.run_lua('''
+vim.o.columns, vim.o.lines = 110, 24
+local schema = require('windvim.settings.schema')
+for i = 1, 40 do
+  table.insert(schema.groups, #schema.groups, {'Group '..i, 'Group '..i})
+  local item = vim.deepcopy(schema.items[1])
+  item.name = {'Item '..i, 'Item '..i}
+  table.insert(schema.items, item)
+end
+require('windvim.settings.ui').open()
+local function press(key) vim.fn.maparg(key, 'n', false, true).callback() end
+press('k')
+assert(vim.api.nvim_get_current_line():find('Item 40'))
+press('h')
+for i = 1, #schema.groups - 2 do press('j') end
+assert(vim.api.nvim_get_current_line():find('Group 40'))
+vim.api.nvim_win_close(0, true)
+''')
+
+    def test_catalog_and_export(self):
+        self.run_lua('''
+local schema=require('windvim.settings.schema')
+local transfer=require('windvim.settings.transfer')
+local a,b=s.snapshot(),s.snapshot()
+assert(#schema.groups==14 and #schema.items==vim.tbl_count(schema.by_key))
+for _,f in ipairs(schema.items) do
+  assert(f.group<#schema.groups and schema.groups[f.group] and f.section and f.when,f.key)
+  assert(schema.option(f,f.default),f.key)
+  if f.range then
+    assert(schema.option(f,f.range.min) and schema.option(f,f.range.max),f.key)
+    assert(not schema.option(f,f.range.max+1) and not schema.option(f,f.range.min-1))
+    assert(not schema.option(f,f.range.min+0.5))
+    b[f.key]=f.range.max
+  else
+    b[f.key]=f.options[#f.options][1]
+  end
+end
+local path=vim.env.XDG_STATE_HOME..'/preferences.json'
+transfer.export(path,b)
+assert(vim.deep_equal(transfer.import(path),b))
+assert(not pcall(transfer.export,path,a))
+assert(s.save(a,b)=='saved')
+s.reload()
+b.locale=nil
+assert(vim.deep_equal(s.snapshot(),b))
+for _,bad in ipairs({'{"version":2,"preferences":{}}','{"version":1,"preferences":{"terminal.shell":"bad"}}','{"version":1,"preferences":{"cmp.delay":-1}}'}) do
+  vim.fn.writefile({bad},path)
+  assert(not pcall(transfer.import,path))
+end
+''')
+
+    def test_arrows_navigate_without_editing(self):
+        self.run_lua('''
+vim.o.columns, vim.o.lines = 140, 40
+require('windvim.settings.ui').open()
+local function press(key) vim.fn.maparg(key,'n',false,true).callback() end
+local function line() return vim.api.nvim_get_current_line() end
+local function clean()
+  assert(not vim.fn.getline(1):find('未保存'))
+  assert(not vim.uv.fs_stat(s.path))
+end
+assert(vim.fn.getline('$'):find('← → 跳转'))
+press('<Right>')
+assert(line():find('颜色主题'))
+press('j')
+press('<CR>')
+press('j')
+press('<Left>')
+assert(line():find('› 外观与主题'))
+press('<Left>')
+press('j')
+press('<Right>')
+assert(line():find('首页动画'))
+press('<Right>')
+press('j')
+press('j')
+local number=line()
+assert(number:find('动画帧间隔'))
+press('<Left>')
+press('<Right>')
+press('<Right>')
+assert(line()==number)
+clean()
+vim.api.nvim_win_close(0,true)
+''')
+
+    def test_single_column_navigation(self):
+        self.run_lua('''
+vim.o.columns, vim.o.lines = 70, 24
+require('windvim.settings.ui').open()
+local function press(key) vim.fn.maparg(key,'n',false,true).callback() end
+assert(vim.fn.getline('$'):find('切换分类'))
+press('<Right>')
+assert(vim.api.nvim_get_current_line():find('首页动画'))
+press('<CR>')
+local draft=vim.api.nvim_get_current_line()
+assert(draft:find('关'))
+press('<Left>')
+assert(vim.api.nvim_get_current_line():find('颜色主题'))
+press('<Right>')
+assert(vim.api.nvim_get_current_line()==draft)
+assert(not vim.uv.fs_stat(s.path))
+vim.api.nvim_win_close(0,true)
+''')
+
+    def test_search_input_filter_and_draft(self):
+        self.run_lua('''
+vim.o.columns, vim.o.lines = 140, 40
+require('windvim.settings.apply').setup()
+require('windvim.settings.ui').open()
+local function press(key) vim.fn.maparg(key,'n',false,true).callback() end
+local function input(key,str)
+  vim.ui.input=function(_,cb) cb(str) end
+  press(key)
+end
+input('/','indent.shiftwidth')
+input('<CR>','3')
+input('<CR>','80')
+assert(vim.api.nvim_get_current_line():find('3'))
+input('<CR>','7')
+press('<Esc>')
+input('/','cmp.menu')
+press('<CR>')
+press('*')
+local function body() return table.concat(vim.api.nvim_buf_get_lines(0,0,-1,false)," ") end
+assert(body():find("缩进宽度") and body():find("自动弹出补全"))
+press('G')
+assert(vim.api.nvim_get_current_line():find("自动弹出补全"))
+press('gg')
+assert(vim.api.nvim_get_current_line():find("缩进宽度"))
+assert(not vim.uv.fs_stat(s.path))
+press('s')
+assert(s.get('indent.shiftwidth')==7 and s.get('cmp.menu')==false)
+press('r')
+press('s')
+assert(s.get('indent.shiftwidth')=="auto")
+vim.api.nvim_win_close(0,true)
+''')
+
     def test_concurrent_edits_and_defaults(self):
         self.run_lua('''
 local a,b=s.snapshot(),s.snapshot()
@@ -265,11 +427,12 @@ local first=open()
 local a,b=s.snapshot(),s.snapshot()
 b['ai.width']='2/5'
 b['ai.limit']=1
+b['ai.side']='left'
 assert(s.save(a,b)=='saved')
-assert(first.split.width==1/3 and open().split.width==0.4)
+assert(first.split.width==1/3 and open().split.width==0.4 and open().layout=='left')
 vim.cmd('vnew')
 vim.bo.filetype='sidekick_terminal'
-assert(open().layout=='right')
+assert(open().layout=='left')
 assert(s.save(b,a)=='saved')
 assert(open().layout=='bottom')
 ''')

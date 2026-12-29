@@ -180,9 +180,10 @@ local function refresh()
   if not require("windvim.settings.store").animation() or #vim.api.nvim_list_uis() == 0 then
     return
   end
+  local interval = require("windvim.settings.runtime").value("home.interval", INTERVAL)
   timer:start(
-    INTERVAL,
-    INTERVAL,
+    interval,
+    interval,
     vim.schedule_wrap(function()
       if not visible() then
         stop()

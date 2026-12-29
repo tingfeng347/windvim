@@ -2,6 +2,7 @@ local api = vim.api
 local schema = require("windvim.settings.schema")
 local store = require("windvim.settings.store")
 local apply = require("windvim.settings.apply")
+local list = require("windvim.settings.list")
 local M = {}
 local active, open_picker
 local ns = api.nvim_create_namespace("windvim.settings")
@@ -24,8 +25,9 @@ local function fit(text, width)
   return vim.fn.strcharpart(text, 0, n) .. "…"
 end
 local function layout()
-  local w = math.max(1, math.min(86, vim.o.columns - 4))
-  local h = math.max(1, math.min(16, vim.o.lines - 4))
+  -- Match the centered lazy.nvim and LazyVim Extras floats.
+  local w = math.max(1, math.floor(vim.o.columns * 0.8))
+  local h = math.max(1, math.floor(vim.o.lines * 0.8))
   return {
     relative = "editor",
     width = w,
@@ -62,8 +64,13 @@ function M.open(manage, pick_theme)
   vim.wo[win].wrap = false
   vim.wo[win].scrolloff = 0
   local maintenance = #schema.groups
+  local native_background = require("windvim.terminal_background").windows()
+  local function system_owned(f)
+    return native_background and f.key == "appearance.transparent"
+  end
   local group, index, query, sidebar = manage and maintenance or 1, 1, "", false
   local page
+  local hit, divider, visible = {}, 0, 1
   local last_group, last_index = 1, 1
   local function managing()
     return group == maintenance and query == ""
@@ -125,7 +132,14 @@ function M.open(manage, pick_theme)
     rows = {}
     for _, f in ipairs(schema.items) do
       local match = table.concat({ f.key, unpack(f.name) }, " "):lower():find(query:lower(), 1, true)
-      if (query ~= "" and match) or (query == "" and f.group == group) then
+      if
+        not system_owned(f)
+        and (
+          (query == "*" and draft[f.key] ~= f.default)
+          or (query ~= "" and query ~= "*" and match)
+          or (query == "" and f.group == group)
+        )
+      then
         table.insert(rows, f)
       end
     end
@@ -147,8 +161,10 @@ function M.open(manage, pick_theme)
     refresh()
     local field = not managing() and rows[index] or nil
     local w, h = api.nvim_win_get_width(win), api.nvim_win_get_height(win)
-    local lines, marks = {}, {}
-    local focus_start, focus_end = 0, -1
+    local lines, marks, accents = {}, {}, {}
+    hit = {}
+    divider = wide() and math.max(19, math.min(34, math.floor(w * 0.2))) or 0
+    local focus_start = 0
     local function add(text, hl)
       lines[#lines + 1] = " " .. fit(text, math.max(1, w - 2))
       if hl then
@@ -157,78 +173,94 @@ function M.open(manage, pick_theme)
     end
     local changed = count()
     local state = changed > 0 and ("  • " .. changed .. tr(" 项未保存", " unsaved")) or ""
-    add(
-      "WindVim   /   "
-        .. tr("管理中心", "Manager")
-        .. "   ·   "
-        .. (managing() and tr("插件维护", "Maintenance") or tr("偏好设置", "Settings"))
-        .. state,
-      "Title"
-    )
-    local title = query ~= "" and ("/ " .. query) or schema.text(schema.groups[group])
-    add(
-      theme_choices
-          and (schema.text(field.name) .. "   " .. choosing .. "/" .. #theme_choices .. "   " .. (theme_filter or ""))
-        or choosing and schema.text(field.name)
-        or (
-          wide()
-            and (fit(tr("分类", "Category"), 19) .. (managing() and tr("操作", "Actions") or tr(
-              "设置项",
-              "Preferences"
-            )))
-          or title
-        ),
-      "Comment"
-    )
+    local header = "WindVim   /   "
+      .. tr("管理中心", "Manager")
+      .. "   ·   "
+      .. (managing() and tr("插件维护", "Maintenance") or tr("偏好设置", "Settings"))
+    local search = tr("[ / 搜索设置 ]", "[ / Search ]")
+    if w > 82 then
+      header = fit(header, w - 3 - vim.fn.strdisplaywidth(search .. state)) .. search
+    end
+    add(header .. state, "Title")
+    local title = query == "*" and tr("非默认设置", "Non-default")
+      or query ~= "" and ("/ " .. query)
+      or schema.text(schema.groups[group])
+    local choices = theme_choices or (choosing and field.options)
+    if choices then
+      title = schema.text(field.name) .. "   " .. choosing .. "/" .. #choices .. "   " .. (theme_filter or "")
+    else
+      title = title .. "   ·   " .. #rows
+    end
+    add((wide() and fit(tr("分类", "Categories"), divider) or "") .. title, "Comment")
     local cursor = 3
     local height = math.max(1, h - 7)
+    visible = height
     local selected = choosing or index
-    local first = math.max(1, selected - height + 1)
-    if theme_choices then
-      first = math.max(1, math.min(selected - math.floor(height / 2), #theme_choices - height + 1))
-    end
+    local cats = wide() and list.categories(group, height) or {}
+    local entries = list.entries(rows, selected, height, choices, query ~= "")
     for line = 1, height do
-      local i = first + line - 1
+      local cat = cats[line] or {}
+      local entry = entries[line] or {}
+      local i = entry.index
       local left = ""
+      local cat_active = cat.index == group
       if wide() then
-        local cat = schema.groups[line]
-        left = fit(cat and ((line == group and "› " or "  ") .. schema.text(cat)) or "", 16) .. " │ "
+        local label = cat.title or (cat.name and ((cat_active and "› " or "  ") .. cat.name)) or ""
+        left = fit(label, divider - 3) .. " │ "
       end
-      local body = ""
-      local focus = sidebar and line == group or not sidebar and i == selected
-      local hl
-      if choosing then
-        local choice = (theme_choices or field.options)[i]
-        if choice then
-          body = (choice[1] == draft[field.key] and "✓ " or "  ") .. display(field, choice[1])
-        end
-      elseif managing() and rows[i] then
+      local body, hl = "", nil
+      local focus = sidebar and cat_active or not sidebar and i == selected
+      local width = w - 2 - divider
+      if entry.title then
+        body = entry.title .. "  " .. string.rep("─", math.max(0, width - vim.fn.strdisplaywidth(entry.title) - 2))
+        hl = "Comment"
+      elseif choices and i then
+        local choice = choices[i]
+        body = (choice[1] == draft[field.key] and "✓ " or "  ") .. display(field, choice[1])
+      elseif managing() and i then
         local action = rows[i]
         body = (action.key and ("[" .. action.key .. "]  ") or "") .. action.label
         hl = action.hl
-      elseif rows[i] then
+      elseif i then
         local f = rows[i]
-        local marker = draft[f.key] ~= before[f.key] and "*" or " "
-        body = marker
-          .. fit(schema.text(f.name), math.max(8, math.floor((w - 4 - vim.fn.strdisplaywidth(left)) * 0.53)))
-          .. display(f, draft[f.key])
+        local value = draft[f.key]
+        local marker = value ~= before[f.key] and "*" or " "
+        local label = schema.text(f.name)
+        if query ~= "" then
+          label = label .. "  ·  " .. schema.text(schema.groups[f.group])
+        end
+        local val = display(f, value)
+        if value == "auto" and f.toggle ~= nil then
+          val = (f.toggle and "● " or "○ ")
+            .. tr(f.toggle and "开 · 默认" or "关 · 默认", f.toggle and "On · Default" or "Off · Default")
+        elseif type(value) == "boolean" then
+          val = (value and "● " or "○ ") .. val
+        end
+        local arrow = (f.toggle ~= nil or type(f.default) == "boolean") and "" or " ›"
+        local col = math.max(6, math.floor((width - 4) * (query ~= "" and 0.62 or 0.53)))
+        body = marker .. fit(label, col) .. fit(val, math.max(1, width - col - 4)) .. arrow
         if marker == "*" then
           hl = "DiagnosticWarn"
         end
       elseif #rows == 0 and line == 1 then
         body = tr("没有匹配项", "No matches")
       end
+      local row = #lines + 1
+      hit[row] = { category = cat.index, item = i }
       if focus then
-        cursor = #lines + 1
-        if wide() then
-          if sidebar then
-            focus_end = #left - 3
-          else
-            focus_start = #left + 1
-          end
+        cursor = row
+        if not sidebar then
+          focus_start = #left + 1
         end
       end
-      add(left .. body, focus and "Visual" or hl)
+      add(left .. body, not wide() and (focus and "Visual" or hl) or nil)
+      if wide() then
+        accents[row] = {
+          split = #left + 1,
+          left = cat.title and "Title" or cat_active and (sidebar and "Visual" or "Directory"),
+          right = (focus and not sidebar) and "Visual" or hl,
+        }
+      end
     end
     local detail = field and schema.text(field.help) or ""
     local info = field
@@ -258,10 +290,32 @@ function M.open(manage, pick_theme)
       local palette = require("windvim.palette")
       local c = palette.get()
       local current = palette.managed() and display(field, c.transparent) or tr("主题原生", "Scheme default")
-      if c.transparent_statusline and not c.transparent then
-        current = tr("仅底栏透明", "Statusline only")
+      if not palette.managed() then
+        detail = tr(
+          "此主题保留原生背景。Latte 和 Mocha 支持透明。",
+          "Native background. Transparency is available with Latte and Mocha."
+        )
+      elseif draft[field.key] == true and not c.transparent then
+        detail = tr(
+          "终端底色与主题不匹配，已保留实色。请先调整终端配色。",
+          "Solid for contrast. Match the terminal background to your theme."
+        )
+      elseif draft[field.key] == "auto" then
+        detail = tr(
+          "跟随终端环境。选“开”允许同步明暗底色，模糊由终端或桌面提供。",
+          "On can sync terminal colors. Blur comes from the terminal or desktop."
+        )
       end
       info = info .. "    " .. tr("当前 ", "Now ") .. current
+    end
+    if field and field.when then
+      local timing = {
+        restart = tr("重启生效", "Restart"),
+        save = tr("保存生效", "On save"),
+        open = tr("下次打开", "Next open"),
+        preview = tr("即时预览", "Preview"),
+      }
+      info = info .. "    ·    " .. timing[field.when]
     end
     add(string.rep("─", math.max(0, w - 2)), "FloatBorder")
     if managing() then
@@ -290,15 +344,22 @@ function M.open(manage, pick_theme)
           or (theme_choices and tr("仅在保存后改变启动配色", "Only saved changes affect startup"))
           or (store.status and ("settings.json · " .. store.status))
           or tr(
-            "Tab 分类   m 插件维护   / 搜索   r 还原   R 重置全部",
-            "Tab category   m maintenance   / search   r reset   R reset all"
+            "Tab 分类   / 搜索   * 非默认   r 还原   R 重置全部   m 维护",
+            "Tab category   / search   * changed   r reset   R reset all   m tools"
           ),
         message and "DiagnosticInfo" or "Comment"
       )
       add(
         theme_choices and tr("s 保存全部设置   Esc 取消预览", "s save all settings   Esc cancel preview")
           or choosing and tr("Enter 选择   Esc 取消", "Enter select   Esc cancel")
-          or tr("Enter 修改   s 保存   q 返回", "Enter edit   s save   q back"),
+          or wide() and tr(
+            "Enter 修改   ← → 跳转   s 保存   q 返回",
+            "Enter edit   ← → switch panes   s save   q back"
+          )
+          or tr(
+            "Enter 修改   ← → 切换分类   s 保存   q 返回",
+            "Enter edit   ← → categories   s save   q back"
+          ),
         "Title"
       )
     end
@@ -307,13 +368,14 @@ function M.open(manage, pick_theme)
     vim.bo[buf].modifiable = false
     api.nvim_buf_clear_namespace(buf, ns, 0, -1)
     for line, hl in pairs(marks) do
-      if hl == "Visual" and wide() then
-        api.nvim_buf_set_extmark(buf, ns, line - 1, focus_start, {
-          end_col = focus_end < 0 and #lines[line] or focus_end,
-          hl_group = hl,
-        })
-      else
-        api.nvim_buf_set_extmark(buf, ns, line - 1, 0, { line_hl_group = hl })
+      api.nvim_buf_set_extmark(buf, ns, line - 1, 0, { line_hl_group = hl })
+    end
+    for line, a in pairs(accents) do
+      if a.left then
+        api.nvim_buf_set_extmark(buf, ns, line - 1, 1, { end_col = a.split - 4, hl_group = a.left })
+      end
+      if a.right then
+        api.nvim_buf_set_extmark(buf, ns, line - 1, a.split, { end_col = #lines[line], hl_group = a.right })
       end
     end
     api.nvim_win_set_cursor(win, { cursor, math.max(1, focus_start) })
@@ -390,9 +452,13 @@ function M.open(manage, pick_theme)
       render()
       return
     end
-    local layout_changed = draft["ai.width"] ~= before["ai.width"]
-      or draft["ai.limit"] ~= before["ai.limit"]
-      or draft["terminal.size"] ~= before["terminal.size"]
+    local layout_changed, restart = false, false
+    for _, f in ipairs(schema.items) do
+      if draft[f.key] ~= before[f.key] then
+        layout_changed = layout_changed or f.when == "open"
+        restart = restart or f.when == "restart"
+      end
+    end
     local locale = draft.locale
     local switch = before.locale ~= locale
     reset_session()
@@ -407,8 +473,8 @@ function M.open(manage, pick_theme)
       end
       before.locale, draft.locale = locale, locale
     end
-    message = layout_changed
-        and tr("已保存 · 布局偏好下次打开时生效", "Saved · Layout applies on next open")
+    message = restart and tr("已保存 · 部分设置重启后生效", "Saved · Restart to apply all changes")
+      or layout_changed and tr("已保存 · 布局偏好下次打开时生效", "Saved · Layout applies on next open")
       or tr("已保存", "Saved")
     if leave then
       close()
@@ -417,7 +483,7 @@ function M.open(manage, pick_theme)
     end
   end
   local function locked(f)
-    return f.key == "locale" and (not lang or vim.env.LAZYVIM_LANGUAGE)
+    return system_owned(f) or (f.key == "locale" and (not lang or vim.env.LAZYVIM_LANGUAGE))
   end
   local function change(f, value)
     if locked(f) then
@@ -469,7 +535,37 @@ function M.open(manage, pick_theme)
     end
   end
   local function run_action(action)
-    if action.key == "d" then
+    if action.key == "i" or action.key == "e" then
+      local importing = action.key == "i"
+      local transfer = require("windvim.settings.transfer")
+      vim.ui.input({
+        prompt = importing and tr("导入偏好到草稿", "Import into draft")
+          or tr("导出当前偏好", "Export preferences"),
+        completion = "file",
+        default = vim.fn.expand("~") .. "/windvim-settings.json",
+      }, function(path)
+        if not valid() or not path or path == "" then
+          return
+        end
+        path = vim.fs.normalize(path)
+        local ok, result = pcall(importing and transfer.import or transfer.export, path, draft)
+        if not ok then
+          message = tostring(result)
+        elseif importing then
+          session.restore()
+          for k, v in pairs(result) do
+            if not locked(schema.by_key[k]) then
+              draft[k] = v
+            end
+          end
+          group, index, sidebar = 1, 1, false
+          message = tr("已导入草稿 · 按 s 保存，q 放弃", "Imported draft · s save, q discard")
+        else
+          message = tr("已导出到 ", "Exported to ") .. path
+        end
+        render()
+      end)
+    elseif action.key == "d" then
       page = nil
       index = 1
     elseif action.run then
@@ -498,6 +594,29 @@ function M.open(manage, pick_theme)
         return
       end
       choosing, theme_choices, theme_filter = nil, nil, nil
+    elseif f.toggle ~= nil then
+      local v = draft[f.key]
+      if v == "auto" then
+        v = f.toggle
+      end
+      change(f, not v)
+    elseif f.range then
+      local r = f.range
+      vim.ui.input({
+        prompt = schema.text(f.name) .. " (" .. r.min .. "–" .. r.max .. r.unit .. ")",
+        default = draft[f.key] == "auto" and "" or tostring(draft[f.key]),
+      }, function(input)
+        if not valid() or input == nil then
+          return
+        end
+        local n = tonumber(input)
+        if schema.option(f, n) then
+          change(f, n)
+        else
+          message = tr("请输入范围内的整数", "Enter an integer in range")
+        end
+        render()
+      end)
     elseif f.key == "appearance.theme" then
       choose_theme()
     elseif #f.options == 2 and type(f.default) == "boolean" then
@@ -510,7 +629,7 @@ function M.open(manage, pick_theme)
     for _, key in ipairs(lhs) do
       vim.keymap.set("n", key, function()
         message = nil
-        if theme_choices and vim.tbl_contains({ "m", "<Tab>", "h", "l", "<Right>", "<Left>" }, key) then
+        if choosing and vim.tbl_contains({ "m", "<Tab>", "h", "l", "<Left>", "<Right>" }, key) then
           cancel_choice()
         end
         if managing() and not sidebar and page.actions[key] then
@@ -522,7 +641,7 @@ function M.open(manage, pick_theme)
       end, { buffer = buf, nowait = true, silent = true })
     end
   end
-  map({ "u", "b", "d" })
+  map({ "u", "b", "d", "i", "e" })
   map({ "m" }, function()
     if managing() then
       group, index, sidebar = last_group, last_index, false
@@ -619,6 +738,75 @@ function M.open(manage, pick_theme)
         render()
       end
     end)
+  end)
+  local function jump(delta)
+    local total = choosing and #(theme_choices or rows[index].options) or sidebar and #schema.groups or #rows
+    local pos = choosing or sidebar and group or index
+    if total > 0 then
+      move(math.min(total, math.max(1, pos + delta)) - pos)
+    end
+  end
+  map({ "gg" }, function()
+    jump(-math.huge)
+  end)
+  map({ "G" }, function()
+    jump(math.huge)
+  end)
+  map({ "<C-d>" }, function()
+    jump(math.max(1, math.floor(visible / 2)))
+  end)
+  map({ "<C-u>" }, function()
+    jump(-math.max(1, math.floor(visible / 2)))
+  end)
+  map({ "*" }, function()
+    if choosing then
+      return
+    end
+    if query == "" then
+      search_origin = index
+    end
+    if query == "*" then
+      index, query = search_origin or 1, ""
+    else
+      index, query = 1, "*"
+    end
+    sidebar = false
+  end)
+  local function mouse(delta)
+    local pos = vim.fn.getmousepos()
+    if pos.winid ~= win then
+      return
+    end
+    local target = hit[pos.line]
+    if not target then
+      return
+    end
+    local left = wide() and pos.wincol <= divider + 1
+    if left and choosing then
+      cancel_choice()
+    end
+    sidebar = left
+    if delta then
+      jump(delta)
+    elseif left and target.category then
+      category(target.category - group)
+    elseif not left and target.item then
+      if choosing then
+        choosing = target.item
+      else
+        index = target.item
+      end
+      edit(rows[index])
+    end
+  end
+  map({ "<LeftMouse>" }, function()
+    mouse()
+  end)
+  map({ "<ScrollWheelDown>" }, function()
+    mouse(3)
+  end)
+  map({ "<ScrollWheelUp>" }, function()
+    mouse(-3)
   end)
   local events = api.nvim_create_augroup("WindVimSettings", { clear = true })
   api.nvim_create_autocmd("VimResized", {
