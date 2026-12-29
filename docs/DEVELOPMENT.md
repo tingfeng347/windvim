@@ -18,6 +18,9 @@ uv run --with pynvim --with pillow python local-plugins/lazyvim-i18n.nvim/tests/
 # 设置面板真实 UI，复用已安装插件并隔离配置与偏好
 uv run --with pynvim python tests/check_settings.py
 
+# macOS 独立 Kitty 窗口，需屏幕录制权限和已安装的 WindVim 插件
+uv run --with pynvim --with pillow python tests/check_kitty_transparency.py
+
 # 重新录制 README 和图库的项目演示
 uv run --with pynvim --with pillow python scripts/screenshots.py
 
@@ -31,7 +34,7 @@ uv run --with pynvim --with pillow python scripts/screenshots.py --ai
 
 `tests/test_startup.py` 使用真实 Neovim 和隔离的 XDG 目录，通过伪终端模拟首次下载卡住、超时、中断和重试，确认等待期间能看到文字。Git 使用本地替身，不会下载真实插件；可设置 `NVIM_BIN` 指定需要验证的 Neovim 版本。
 
-`tests/test_popup.py` 验证原生右键菜单的不透明背景与关闭混合，覆盖主题切换及窗口事件，并确认编辑区和 Blink 补全继续透明；使用真实 Neovim，不访问网络。
+`tests/test_popup.py` 验证原生右键菜单的不透明背景与关闭混合，覆盖主题切换及窗口事件，并在模拟 Kitty 能力的条件下确认编辑区和 Blink 补全继续透明；使用真实 Neovim，不访问网络。真实 Kitty 回归另用 `tests/check_kitty_transparency.py` 打开隔离的终端，按测试窗口 ID 截图，测量主题列表的文字与底色对比度并检查预览、切换、退出后的终端颜色。
 
 `uv run --with pynvim python tests/test_terminal.py -v` 通过真实 Neovim UI、Snacks、LazyVim 终端映射和 PTY 原始字节接收器，验证浮窗的单/双 Esc 完整传给 CLI，`Ctrl+/` / `Ctrl+_` 隐藏及重开保留进程、不发送额外输入，以及 `Ctrl+\`、`Ctrl+n` 后按 `q` 的原生退出方式。复用已安装插件源码，也可设置 `WINDVIM_TEST_SNACKS`、`WINDVIM_TEST_LAZYVIM`；无依赖时跳过。测试不提交 AI 请求，不修改本机配置。
 
