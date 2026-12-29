@@ -46,7 +46,7 @@ M.latte_accents = accents
 
 local latte = {
   light = true,
-  bg = base,
+  bg = "NONE",
   base = base,
   text = text,
   muted = "#5c5f77",
@@ -101,8 +101,7 @@ function M.get()
   end
   -- The first-run screen uses the built-in Latte/Mocha palette before plugins load.
   local managed = M.managed() or vim.g.windvim_installing == true
-  c.transparent = managed and (mode == true or (mode == "auto" and not c.light))
-  c.transparent_statusline = M.managed() and mode ~= false
+  c.transparent = managed and require("windvim.terminal_background").enabled(mode, c.light == true)
   c.bg = c.transparent and "NONE" or c.base
   return c
 end

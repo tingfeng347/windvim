@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copytree(root / name, config / name)
     for name in ("init.lua", "lazyvim.json", "lazy-lock.json"):
         shutil.copy(root / name, config)
-    os.environ.update(XDG_CONFIG_HOME=tmp, NVIM_APPNAME="windvim")
+    os.environ.update(XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=str(Path(tmp) / "state"), NVIM_APPNAME="windvim")
     disable_checker = ('lua vim.api.nvim_create_autocmd("User", {pattern="LazyDone", once=true, '
                        'callback=function() require("lazy.core.config").options.checker.enabled=false end})')
     nvim = pynvim.attach("child", argv=["nvim", "--embed", "-i", "NONE", "--cmd", disable_checker])
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
         # A new LazyVim NEWS.md may have opened over the sample during startup.
         if Path(nvim.current.buffer.name).name == "NEWS.md":
             nvim.command("close")
-        assert nvim.current.buffer.name == str(sample)
+        assert Path(nvim.current.buffer.name).resolve() == sample.resolve()
         nvim.command("set background=light")
         nvim.input("o")
         wait_for(lambda: nvim.funcs.mode() == "i", "insert mode unavailable")
@@ -73,14 +73,16 @@ with tempfile.TemporaryDirectory() as tmp:
             time.sleep(0.2)
             light = background == "light"
             assert nvim.vars["colors_name"] == ("catppuccin-latte" if light else "catppuccin-mocha")
-            for name in ("Normal", "BufferLineBufferSelected", "BlinkCmpMenu", "BlinkCmpDoc"):
+            base = 0xeff1f5 if light else 0x1e1e2f
+            for name in ("Normal", "NormalNC", "NormalFloat", "FloatBorder", "BufferLineBufferSelected",
+                         "BlinkCmpMenu", "BlinkCmpDoc"):
                 hl = nvim.api.get_hl(0, {"name": name, "link": False})
-                assert hl.get("bg") == (0xeff1f5 if light else None), (name, hl)
+                assert hl.get("bg") == base, (name, hl)
             nvim.input(":e")
             wait_for(lambda: nvim.exec_lua("return require('blink.cmp').is_menu_visible()"),
                      "completion unavailable after switching to " + background)
             menu = nvim.api.get_hl(0, {"name": "BlinkCmpMenu", "link": False})
-            assert menu.get("bg") == (0xeff1f5 if light else None), menu
+            assert menu.get("bg") == base, menu
             nvim.input("<Esc>")
             wait_for(lambda: nvim.funcs.mode() == "n", "command line did not close")
         messages = nvim.command_output("messages")
