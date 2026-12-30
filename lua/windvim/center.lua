@@ -1,5 +1,6 @@
 local M = {}
 local maintenance = require("windvim.maintenance")
+local report
 
 local function t(zh, en)
   local lang = package.loaded.lazyvim_i18n
@@ -89,23 +90,31 @@ end
 
 -- The management page shares the preferences window and its draft.
 function M.open()
+  report = nil
   require("windvim.settings.ui").open(true)
 end
 
+function M.refresh()
+  report = maintenance.scan()
+  return report
+end
+
 function M.page()
-  local report = maintenance.scan()
+  local current = report
   local v = vim.version()
+  local total = current and current.total or vim.tbl_count(require("lazy.core.config").plugins)
   local info = ("Neovim %d.%d.%d   ·   %d %s   ·   %d %s"):format(
     v.major,
     v.minor,
     v.patch,
-    report.total,
+    total,
     t("个插件", "plugins"),
     #maintenance.snapshots(),
     t("份快照", "snapshots")
   )
-  local clean = #report.errors + #report.dirty == 0
-  local status = clean and t("✓ 未发现 Git 工作区冲突", "✓ No Git working tree conflicts")
+  local clean = current and #current.errors + #current.dirty == 0
+  local status = not current and t("○ 尚未检查 Git 工作区", "○ Git worktrees not checked yet")
+    or clean and t("✓ 未发现 Git 工作区冲突", "✓ No Git working tree conflicts")
     or t("! 有本地改动或仓库异常，更新已暂停", "! Changes or repository errors block updates")
   local missing = {}
   for _, tool in ipairs({ "git", "rg", "fd", "curl", "tar" }) do
@@ -118,21 +127,21 @@ function M.page()
       key = "u",
       label = t("更新插件并保留快照", "Update plugins with snapshot"),
       run = function()
-        change(report, false)
+        change(M.refresh(), false)
       end,
     },
     {
       key = "r",
       label = t("备份并修复本地改动", "Stash local changes"),
       run = function()
-        repair(report)
+        repair(M.refresh())
       end,
     },
     {
       key = "b",
       label = t("从快照回滚", "Restore snapshot"),
       run = function()
-        change(report, true)
+        change(M.refresh(), true)
       end,
     },
     {
@@ -159,10 +168,10 @@ function M.page()
   local function issue(label)
     table.insert(rows, { label = label:gsub("[\r\n]+", " "), hl = "DiagnosticWarn" })
   end
-  for _, err in ipairs(report.errors) do
+  for _, err in ipairs(current and current.errors or {}) do
     issue(err)
   end
-  for _, item in ipairs(report.dirty) do
+  for _, item in ipairs(current and current.dirty or {}) do
     for _, file in ipairs(item.changes) do
       issue(item.name .. "  " .. file)
     end

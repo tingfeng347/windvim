@@ -566,6 +566,7 @@ function M.open(manage, pick_theme)
         render()
       end)
     elseif action.key == "d" then
+      require("windvim.center").refresh()
       page = nil
       index = 1
     elseif action.run then
