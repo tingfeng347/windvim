@@ -36,10 +36,4 @@
 
 ![中文插件管理](screenshots/lazy-zh.png)
 
-## Kitty 透明背景
-
-![Kitty 中的 WindVim 浅色透明背景](screenshots/kitty-light-transparent.png)
-
-![Kitty 中的 WindVim 深色透明背景](screenshots/kitty-dark-transparent.png)
-
 英文启动页、快捷键菜单与插件管理见 [English gallery](GALLERY.en.md)。

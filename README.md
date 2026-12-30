@@ -34,6 +34,8 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 - **完整的视觉定制**：Catppuccin 明暗主题、[透明背景与原生模糊](docs/TRANSPARENCY.md)、Markdown 渲染与专属动态启动页，彩色 W 标识搭配有深度的风环与流动粒子。
 - **配置独立、方便修改**：安装时保护已有目录，显式覆盖会先备份；主题、快捷键与本地汉化层都可单独调整。
 
+![WindVim 浅色透明动态首页](docs/screenshots/dashboard-animation-light.gif)
+
 ![WindVim 动态启动页](docs/screenshots/dashboard-animation.gif)
 
 右侧可同时打开 Claude Code 和 Codex，左侧保留文件树与主工作区：
@@ -45,17 +47,6 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 ![项目中的中文快捷键菜单](docs/screenshots/which-key-zh.png)
 
 ![中文插件管理](docs/screenshots/lazy-zh.png)
-
-### Kitty 透明背景
-
-在 Kitty 中打开透明背景后，WindVim 会保留终端自身的背景和不透明度。浅色 Latte 与深色 Mocha 都支持透明显示：
-
-<p>
-  <img src="docs/screenshots/kitty-light-transparent.png" alt="Kitty 中的 WindVim 浅色透明背景" width="49%">
-  <img src="docs/screenshots/kitty-dark-transparent.png" alt="Kitty 中的 WindVim 深色透明背景" width="49%">
-</p>
-
-透明度由 Kitty 控制，配置方式和限制见[透明背景与原生模糊](docs/TRANSPARENCY.md)。
 
 更多界面见[截图集](docs/GALLERY.md)。
 
