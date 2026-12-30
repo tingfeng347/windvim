@@ -46,6 +46,17 @@ WindVim 是基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人定制 
 
 ![中文插件管理](docs/screenshots/lazy-zh.png)
 
+### Kitty 透明背景
+
+在 Kitty 中打开透明背景后，WindVim 会保留终端自身的背景和不透明度。浅色 Latte 与深色 Mocha 都支持透明显示：
+
+<p>
+  <img src="docs/screenshots/kitty-light-transparent.png" alt="Kitty 中的 WindVim 浅色透明背景" width="49%">
+  <img src="docs/screenshots/kitty-dark-transparent.png" alt="Kitty 中的 WindVim 深色透明背景" width="49%">
+</p>
+
+透明度由 Kitty 控制，配置方式和限制见[透明背景与原生模糊](docs/TRANSPARENCY.md)。
+
 更多界面见[截图集](docs/GALLERY.md)。
 
 ## 安装
