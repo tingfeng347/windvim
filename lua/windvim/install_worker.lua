@@ -7,7 +7,10 @@ vim.env.GIT_TERMINAL_PROMPT = "0"
 local state = require("windvim.install_state")
 local result_path = assert(arg[1], "Missing installer result path")
 local pending_path = vim.fn.stdpath("state") .. "/install-pending-builds.json"
-local pending = state.read(pending_path) or {}
+-- Only retry work inherited at startup. The timer also records live builds
+-- for crash recovery, which must not trigger another build in this worker.
+local inherited = state.read(pending_path) or {}
+local pending = vim.list_slice(inherited)
 local timer = assert(vim.uv.new_timer())
 local reporting = true
 
@@ -82,7 +85,7 @@ local ok, err = xpcall(function()
   -- lazy.nvim remembers a cloned directory across restarts, but not a failed
   -- build task. Keep that work explicitly until a later worker completes it.
   local builds = {}
-  for _, name in ipairs(pending) do
+  for _, name in ipairs(inherited) do
     if c.plugins[name] then
       builds[#builds + 1] = name
     end
