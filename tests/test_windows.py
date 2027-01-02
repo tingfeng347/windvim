@@ -299,6 +299,7 @@ if ($result -isnot [hashtable] -or $result.Binary -ne 'selected-nvim.exe' -or $r
     def test_powershell_utf8_shell_and_exit_code(self):
         probe = self.base / 'shell probe.lua'
         probe.write_text(r'''
+vim.opt.rtp:prepend(vim.env.TEST_ROOT)
 dofile(vim.env.TEST_ROOT .. '/lua/config/options.lua')
 assert(vim.o.shell:find('pwsh', 1, true))
 local text = vim.fn.system("Write-Output '中文 shell'; Write-Error 'stderr 测试'")
