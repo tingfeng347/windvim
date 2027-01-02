@@ -137,7 +137,7 @@ git pull --ff-only
 
 ## 卸载
 
-先退出 WindVim，在项目源码目录执行：
+先退出 WindVim，在项目源码目录执行卸载命令。卸载前会核对配置归属，清理数据时请保持安装时的应用名和 XDG 路径。详见[清理说明](docs/USAGE.md#更新定制与卸载)。
 
 **Windows (PowerShell 7)**
 

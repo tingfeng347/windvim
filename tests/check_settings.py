@@ -30,12 +30,14 @@ def start():
     global n
     n = pynvim.attach('child', argv=[os.environ.get('NVIM_BIN', 'nvim'), '--embed', '-i', 'NONE',
         '--cmd', 'set background=dark',
+        '--cmd', 'lua _G.original_cursor_api = vim.api.nvim_win_set_cursor',
         '--cmd', 'lua vim.api.nvim_create_autocmd("User",{pattern="LazyDone",once=true,callback=function() require("lazy.core.config").options.checker.enabled=false end})'])
     n.ui_attach(110, 38, rgb=True)
     time.sleep(.7)
     if n.current.buffer.name.endswith('NEWS.md'):
         n.command('close')
     wait(lambda: n.current.buffer.options['filetype'] == 'snacks_dashboard')
+    assert n.exec_lua('return vim.api.nvim_win_set_cursor == _G.original_cursor_api')
     n.command("let v:errmsg=''")
 
 
@@ -64,6 +66,9 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda: '偏好设置' in text())
         center = n.current.window.handle
         assert '插件维护' in text() and '外观与主题' in text()
+        assert '按 d 检查' in text()
+        keys('d')
+        wait(lambda: '正在检查' not in text() and '按 d 检查' not in text())
         keys('<Left><Right>')
         assert n.current.window.handle == center and '更新插件' in text()
         keys('s')

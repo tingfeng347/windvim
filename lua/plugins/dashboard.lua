@@ -51,48 +51,33 @@ return {
         return orig_size(self)
       end
 
-      -- Window ids the dashboard has rendered into. Used by the cursor guard
-      -- below to tell "a window that used to show the dashboard" apart from
-      -- "a window id that has nothing to do with us".
-      local dash_wins = {} ---@type table<integer, boolean>
+      local function cursor_safe(callback, argument)
+        local ok, result = pcall(callback, argument)
+        if ok then
+          return result
+        end
+        if not tostring(result):find("Invalid cursor line", 1, true) then
+          error(result)
+        end
+      end
 
-      -- Cursor guard, installed once per session.
-      --
-      -- snacks restores the dashboard cursor from two places - a buffer-local
-      -- CursorMoved handler and D:update (both in update_cursor) - without
-      -- checking that the window it remembers still exists, nor that the
-      -- remembered position still fits the buffer. The handler keeps firing
-      -- from its autocmd after the dashboard window is gone (closing a split
-      -- that was taken away from the dashboard does that, e.g. `/exit` in the
-      -- Codex panel), which is the "Lua callback: ... nvim_win_set_cursor:
-      -- Invalid window id" popup.
-      --
-      -- A patch around a single render cannot catch that call, so the guard
-      -- stays installed for the session:
-      --   * a stale dashboard window is a no-op instead of an error
-      --     (only ids the dashboard actually used are swallowed, so real
-      --     "invalid window" bugs elsewhere still surface)
-      --   * positions for a dashboard buffer are clamped, which also fixes
-      --     the "Invalid cursor line: out of range" seen on VimResized
-      if not vim.g.windvim_dashboard_cursor_guard then
-        vim.g.windvim_dashboard_cursor_guard = true
-        local set_cursor = vim.api.nvim_win_set_cursor
-        ---@param win integer
-        ---@param pos [integer, integer]
-        vim.api.nvim_win_set_cursor = function(win, pos)
-          if not vim.api.nvim_win_is_valid(win) then
-            if dash_wins[win] then
-              return
-            end
-            return set_cursor(win, pos)
+      local function guard_cursor(self)
+        local events = vim.api.nvim_get_autocmds({
+          event = "CursorMoved", buffer = self.buf,
+        })
+        for _, event in ipairs(events) do
+          if event.group_name == "snacks_dashboard_cursor" and type(event.callback) == "function" then
+            vim.api.nvim_del_autocmd(event.id)
+            vim.api.nvim_create_autocmd("CursorMoved", {
+              group = event.group,
+              buffer = self.buf,
+              callback = function(args)
+                if dashboard_active(self) then
+                  return cursor_safe(event.callback, args)
+                end
+              end,
+            })
           end
-          local buf = vim.api.nvim_win_get_buf(win)
-          if vim.b[buf].snacks_main then
-            local row = math.min(math.max(pos[1], 1), vim.api.nvim_buf_line_count(buf))
-            local line = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ""
-            pos = { row, math.min(math.max(pos[2], 0), #line) }
-          end
-          return set_cursor(win, pos)
         end
       end
 
@@ -143,10 +128,10 @@ return {
         if not dashboard_active(self) then
           return
         end
-        dash_wins[self.win] = true
         self.opts.width = math.max(8, math.min(46, vim.api.nvim_win_get_width(self.win) - 2))
         install_dashboard_view_guard(self)
-        local result = orig_update(self)
+        local result = cursor_safe(orig_update, self)
+        guard_cursor(self)
         reset_dashboard_view(self)
         return result
       end

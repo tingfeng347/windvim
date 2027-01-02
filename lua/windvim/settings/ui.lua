@@ -13,31 +13,8 @@ local function display(field, value)
   local opt = schema.option(field, value)
   return tr(opt[2], opt[3] or opt[2])
 end
-local function fit(text, width)
-  local length = vim.fn.strdisplaywidth(text)
-  if length <= width then
-    return text .. string.rep(" ", width - length)
-  end
-  local n = vim.fn.strchars(text)
-  while n > 0 and vim.fn.strdisplaywidth(vim.fn.strcharpart(text, 0, n)) >= width do
-    n = n - 1
-  end
-  return vim.fn.strcharpart(text, 0, n) .. "…"
-end
-local function layout()
-  -- Match the centered lazy.nvim and LazyVim Extras floats.
-  local w = math.max(1, math.floor(vim.o.columns * 0.8))
-  local h = math.max(1, math.floor(vim.o.lines * 0.8))
-  return {
-    relative = "editor",
-    width = w,
-    height = h,
-    row = math.max(0, math.floor((vim.o.lines - h - 2) / 2)),
-    col = math.max(0, math.floor((vim.o.columns - w - 2) / 2)),
-    border = "rounded",
-    style = "minimal",
-  }
-end
+local layout = require("windvim.settings.layout")
+local fit = layout.fit
 function M.open(manage, pick_theme)
   if active and api.nvim_win_is_valid(active) then
     api.nvim_set_current_win(active)
@@ -59,7 +36,7 @@ function M.open(manage, pick_theme)
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].filetype = "windvim-settings"
-  local win = api.nvim_open_win(buf, true, layout())
+  local win = api.nvim_open_win(buf, true, layout.window())
   active = win
   vim.wo[win].wrap = false
   vim.wo[win].scrolloff = 0
@@ -69,7 +46,7 @@ function M.open(manage, pick_theme)
     return native_background and f.key == "appearance.transparent"
   end
   local group, index, query, sidebar = manage and maintenance or 1, 1, "", false
-  local page
+  local page, report, pending
   local hit, divider, visible = {}, 0, 1
   local last_group, last_index = 1, 1
   local function managing()
@@ -124,7 +101,7 @@ function M.open(manage, pick_theme)
   end
   local function refresh()
     if managing() then
-      page = page or require("windvim.center").page()
+      page = page or require("windvim.center").page(report, pending)
       rows = page.rows
       index = math.min(index, #rows)
       return
@@ -565,10 +542,31 @@ function M.open(manage, pick_theme)
         end
         render()
       end)
-    elseif action.key == "d" then
-      require("windvim.center").refresh()
-      page = nil
-      index = 1
+    elseif vim.tbl_contains({ "d", "u", "b", "r" }, action.key) then
+      if pending then
+        return
+      end
+      if action.key ~= "d" and count() > 0 then
+        message = tr("请先保存或放弃修改", "Save or discard edits first")
+        return
+      end
+      page, report, pending, index = nil, nil, true, 1
+      require("windvim.maintenance").scan(function(result)
+        if not valid() then
+          return
+        end
+        page, report, pending = nil, result, false
+        render()
+        if not managing() or count() > 0 or action.key == "d" or api.nvim_get_current_win() ~= win then
+          return
+        end
+        if action.key ~= "r" and #result.errors + #result.dirty > 0 then
+          return
+        end
+        local run = page.actions[action.key].run
+        close()
+        run()
+      end)
     elseif action.run then
       if count() > 0 then
         message = tr("请先按 s 保存草稿，或按 q 放弃修改", "Save edits with s or discard with q first")
@@ -814,7 +812,7 @@ function M.open(manage, pick_theme)
     group = events,
     callback = function()
       if valid() then
-        api.nvim_win_set_config(win, layout())
+        api.nvim_win_set_config(win, layout.window())
         if not wide() then
           sidebar = false
         end

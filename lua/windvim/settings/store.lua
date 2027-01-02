@@ -63,9 +63,30 @@ function M.save(before, draft, force)
   vim.fn.mkdir(dir, "p")
   local lock = M.path .. ".lock"
   local fd, err = uv.fs_open(lock, "wx", 384)
+  if not fd and (uv.fs_lstat(lock) or {}).type == "file" then
+    local owner = vim.fn.readfile(lock, "", 1)[1] or ""
+    local host, pid = owner:match("^(.+) (%d+)$")
+    if host == uv.os_gethostname() and tonumber(pid) > 0 and tonumber(pid) <= 2147483647 then
+      local _, _, code = uv.kill(tonumber(pid), 0)
+      if code == "ESRCH" then
+        local recovery = lock .. ".recover-" .. pid
+        local guard = uv.fs_open(recovery, "wx", 384)
+        if guard then
+          local readable, lines = pcall(vim.fn.readfile, lock, "", 1)
+          if readable and lines[1] == owner and uv.fs_unlink(lock) then
+            fd, err = uv.fs_open(lock, "wx", 384)
+          end
+          uv.fs_close(guard)
+          uv.fs_unlink(recovery)
+        end
+      end
+    end
+  end
   assert(fd, err)
   local tmp = M.path .. ".tmp-" .. vim.fn.getpid()
   local ok, result, details = pcall(function()
+    local owner = uv.os_gethostname() .. " " .. vim.fn.getpid()
+    assert(uv.fs_write(fd, owner, 0) == #owner)
     local disk, problem, raw = read()
     if problem == "newer" then
       return "newer"

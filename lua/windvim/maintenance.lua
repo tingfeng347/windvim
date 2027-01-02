@@ -3,7 +3,7 @@ local config = require("lazy.core.config")
 local state = require("windvim.install_state")
 local history = vim.fn.stdpath("state") .. "/snapshots"
 
-local function git(dir, ...)
+local function execute(async, dir, ...)
   local args = { "git", "-c", "core.quotePath=false", "-C", dir }
   vim.list_extend(args, { ... })
   local env = vim.fn.environ()
@@ -13,12 +13,29 @@ local function git(dir, ...)
     end
   end
   env.GIT_TERMINAL_PROMPT = "0"
-  local result = vim.system(args, { text = true, clear_env = true, env = env }):wait(10000)
+  local opts = { text = true, clear_env = true, env = env, timeout = 10000 }
+  local result
+  if async then
+    local worker = coroutine.running()
+    vim.system(args, opts, vim.schedule_wrap(function(output)
+      local ok, message = coroutine.resume(worker, output)
+      if not ok then
+        vim.notify(tostring(message), vim.log.levels.ERROR)
+      end
+    end))
+    result = coroutine.yield()
+  else
+    result = vim.system(args, opts):wait(10000)
+  end
   assert(result.code == 0, vim.trim(result.stderr or "") ~= "" and vim.trim(result.stderr) or "Git timeout")
   return (result.stdout:gsub("\n$", ""))
 end
 
-local function inspect(plugin)
+local function git(dir, ...)
+  return execute(false, dir, ...)
+end
+
+local function inspect(plugin, async)
   local dir = plugin.dir
   -- Never run stash in a parent repository, a local development clone or a linked worktree.
   assert(dir == config.options.root .. "/" .. plugin.name and not plugin.name:find("[/\\]"), "Invalid plugin path")
@@ -26,9 +43,9 @@ local function inspect(plugin)
     assert((vim.uv.fs_lstat(path) or {}).type == "directory", "Missing or linked repository")
   end
   assert(require("lazy.manage.git").get_origin(dir) == plugin.url, "Origin mismatch")
-  local head = git(dir, "rev-parse", "--verify", "HEAD")
+  local head = execute(async, dir, "rev-parse", "--verify", "HEAD")
   local changes = {}
-  for line in git(dir, "status", "--porcelain=v1", "--untracked-files=all"):gmatch("[^\n]+") do
+  for line in execute(async, dir, "status", "--porcelain=v1", "--untracked-files=all"):gmatch("[^\n]+") do
     if line ~= "?? doc/tags" then
       table.insert(changes, line)
     end
@@ -36,13 +53,17 @@ local function inspect(plugin)
   return { name = plugin.name, head = head, changes = changes }
 end
 
-function M.scan()
+function M.scan(done)
   local report = { total = 0, dirty = {}, errors = {}, versions = {} }
-  for _, name in ipairs(vim.tbl_keys(config.plugins)) do
+  local names = vim.tbl_keys(config.plugins)
+  local remaining = done and math.min(4, math.max(1, #names)) or 1
+  local function check(name)
     local plugin = config.plugins[name]
     report.total = report.total + 1
-    if not plugin._.is_local and plugin.url then
-      local ok, item = pcall(inspect, plugin)
+    if not plugin then
+      table.insert(report.errors, name .. " · Plugin list changed")
+    elseif not plugin._.is_local and plugin.url then
+      local ok, item = pcall(inspect, plugin, done ~= nil)
       if not ok then
         table.insert(report.errors, name .. " · " .. tostring(item):gsub("^.-:%d+: ", ""))
       else
@@ -53,11 +74,28 @@ function M.scan()
       end
     end
   end
-  table.sort(report.dirty, function(a, b)
-    return a.name < b.name
-  end)
-  table.sort(report.errors)
-  return report
+  local function worker()
+    while #names > 0 do
+      check(table.remove(names))
+    end
+    remaining = remaining - 1
+    if remaining == 0 then
+      table.sort(report.dirty, function(first, second)
+        return first.name < second.name
+      end)
+      table.sort(report.errors)
+      if done then
+        done(report)
+      end
+    end
+  end
+  if not done then
+    worker()
+    return report
+  end
+  for index = 1, remaining do
+    vim.schedule(coroutine.wrap(worker))
+  end
 end
 
 function M.repair(item)
@@ -91,8 +129,8 @@ function M.snapshots()
   return files
 end
 
-function M.update(path)
-  local report = M.scan()
+function M.update(path, report)
+  report = report or M.scan()
   assert(#report.errors == 0 and #report.dirty == 0, "Check plugin changes first")
   local target = path and assert(state.read(path), "Invalid snapshot")
   local lock = require("lazy.manage.lock")

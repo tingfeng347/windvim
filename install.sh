@@ -70,18 +70,62 @@ rsync -a --exclude='__pycache__/' --exclude='*.pyc' \
 for file in init.lua lazy-lock.json lazyvim.json .neoconf.json stylua.toml LICENSE NOTICE; do
     cp "$SOURCE_DIR/$file" "$STAGING/"
 done
+printf '%s\n' "$APPNAME" > "$STAGING/.windvim-owner"
+for base in "${XDG_DATA_HOME:-$HOME/.local/share}" "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_STATE_HOME:-$HOME/.local/state}"; do
+    target="${base%/}/$APPNAME"
+    [[ "$base" = /* && "$base" != *$'\n'* ]] || fail "Invalid data path: $base"
+    if { [ ! -e "$target" ] && [ ! -L "$target" ]; } ||
+        { [ ! -L "$DEST" ] && [ ! -L "$DEST/.windvim-owner" ] && [ -f "$DEST/.windvim-owner" ] && grep -Fxq -- "$target" "$DEST/.windvim-owner"; } ||
+        { [ ! -L "$DEST" ] && [ ! -f "$DEST/.windvim-owner" ] && [ -f "$DEST/lua/windvim/first_run.lua" ] && [ -f "$DEST/NOTICE" ] && grep -qx WindVim "$DEST/NOTICE"; }; then
+        printf '%s\n' "$target" >> "$STAGING/.windvim-owner"
+    fi
+done
 STAMP="$(date +%Y%m%d-%H%M%S).$$"
+installed=0
+launcher_started=0
+shell_count=0
+rollback_install() {
+    local status=$? index file
+    set +e
+    if [ "$status" -ne 0 ]; then
+        for ((index=shell_count-1; index>=0; index--)); do
+            file="${shell_files[index]}"
+            if [ -f "$file.backup.$STAMP" ]; then
+                cat "$file.backup.$STAMP" > "$file" || printf 'Restore manually: %s\n' "$file.backup.$STAMP" >&2
+            else
+                rm -f -- "$file"
+            fi
+        done
+        if [ "$launcher_started" -eq 1 ]; then
+            rm -f -- "$LAUNCHER_PATH"
+            if [ -e "$LAUNCHER_PATH.backup.$STAMP" ] || [ -L "$LAUNCHER_PATH.backup.$STAMP" ]; then
+                mv "$LAUNCHER_PATH.backup.$STAMP" "$LAUNCHER_PATH"
+            fi
+        fi
+        if [ "$installed" -eq 1 ]; then
+            mv "$DEST" "$STAGING" || exit "$status"
+        fi
+        if [ -e "$DEST.backup.$STAMP" ] || [ -L "$DEST.backup.$STAMP" ]; then
+            mv "$DEST.backup.$STAMP" "$DEST"
+        fi
+    fi
+    rm -rf -- "$STAGING"
+    exit "$status"
+}
+trap rollback_install EXIT
 if [ -e "$DEST" ] || [ -L "$DEST" ]; then
     mv "$DEST" "$DEST.backup.$STAMP"
     printf 'Config backup: %s\n' "$DEST.backup.$STAMP"
 fi
 mv "$STAGING" "$DEST"
+installed=1
 if [ "$LAUNCHER" -eq 1 ]; then
     mkdir -p "$BIN_DIR"
     if [ -e "$LAUNCHER_PATH" ] || [ -L "$LAUNCHER_PATH" ]; then
         mv "$LAUNCHER_PATH" "$LAUNCHER_PATH.backup.$STAMP"
         printf 'Launcher backup: %s\n' "$LAUNCHER_PATH.backup.$STAMP"
     fi
+    launcher_started=1
     cat > "$LAUNCHER_PATH" <<LAUNCH
 #!/usr/bin/env sh
 export NVIM_APPNAME='$APPNAME'
@@ -145,6 +189,9 @@ end"
             ;;
     esac
     for file in "${files[@]}"; do
+        if [ -e "$file" ] || [ -L "$file" ]; then
+            [ -f "$file" ] && [ -w "$file" ] || fail "Cannot update shell config: $file"
+        fi
         content=""
         [ ! -f "$file" ] || content="$(cat "$file")"
         if [[ "$content" != *"$block"* ]]; then
@@ -153,6 +200,8 @@ end"
                 cp -p -- "$file" "$file.backup.$STAMP"
                 printf 'Shell config backup: %s\n' "$file.backup.$STAMP"
             fi
+            shell_files[shell_count]="$file"
+            shell_count=$((shell_count+1))
             printf '\n%s\n' "$block" >> "$file"
             printf 'PATH configured: %s\n' "$file"
         fi

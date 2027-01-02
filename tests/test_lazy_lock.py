@@ -133,6 +133,11 @@ print('PASS: actual lazy.nvim lock update')
         self.probe_path.write_text(self.setup_lua + """
 local m = require('windvim.maintenance')
 local report = m.scan()
+local completed
+m.scan(function(value) completed = value end)
+assert(not completed)
+assert(vim.wait(5000,function() return completed ~= nil end))
+assert(vim.deep_equal(completed,report),vim.inspect(completed))
 assert(#report.dirty == 1 and #report.dirty[1].changes == 2, vim.inspect(report))
 assert(not pcall(m.update) and #m.snapshots() == 0)
 local url = plugin.url

@@ -177,7 +177,9 @@ function M.start()
       closed = true
       screen.close()
       if job then
-        vim.fn.jobstop(job)
+        local worker = job
+        vim.fn.jobstop(worker)
+        vim.fn.jobwait({ worker }, 2000)
       end
       clean_result()
     end,

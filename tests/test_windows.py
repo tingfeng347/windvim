@@ -247,6 +247,18 @@ if ($result -isnot [hashtable] -or $result.Binary -ne 'selected-nvim.exe' -or $r
 ''', encoding='utf-8')
         self.run_ps(probe, env=dict(self.env, TEST_ROOT=str(ROOT)))
 
+    def test_launcher_failure_restores_old_config(self):
+        self.install('-NoLauncher')
+        (self.config / 'windvim/mine').touch()
+        self.bin.write_text('blocked')
+        self.install('-Force', success=False)
+        self.assertTrue((self.config / 'windvim/mine').exists())
+        self.assertEqual(self.bin.read_text(), 'blocked')
+
+    def test_unowned_config_is_preserved(self):
+        self.run_ps(ROOT / 'uninstall.ps1', '-AppName', 'nvim', '-Purge', success=False)
+        self.assertTrue((self.config / 'nvim/user.lua').exists())
+
     def test_uninstall_preserves_data_then_purge_removes_only_app_data(self):
         self.install()
         folders = [self.base / 'data/windvim-data', self.base / 'state/windvim-data', self.base / 'cache/windvim']
@@ -287,6 +299,7 @@ if ($result -isnot [hashtable] -or $result.Binary -ne 'selected-nvim.exe' -or $r
     def test_powershell_utf8_shell_and_exit_code(self):
         probe = self.base / 'shell probe.lua'
         probe.write_text(r'''
+vim.opt.rtp:prepend(vim.env.TEST_ROOT)
 dofile(vim.env.TEST_ROOT .. '/lua/config/options.lua')
 assert(vim.o.shell:find('pwsh', 1, true))
 local text = vim.fn.system("Write-Output '中文 shell'; Write-Error 'stderr 测试'")

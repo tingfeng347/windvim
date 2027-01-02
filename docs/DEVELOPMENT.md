@@ -42,6 +42,12 @@ uv run --with pynvim --with pillow python scripts/screenshots.py --ai
 
 `tests/test_lazy_lock.py` 使用真实 lazy.nvim 的锁文件写入和更新流程，搭配本地 Git 仓库，验证首次克隆及旧标签克隆的兼容性。默认读取已安装的 `windvim`、`lazyvim` 或 `nvim` 插件缓存，也可设置 `WINDVIM_TEST_LAZY=/path/to/lazy.nvim`；找不到源码时会跳过这两项测试。所有仓库操作和锁文件写入都在临时目录完成，不访问网络、不更新原插件缓存。
 
+## 自动回归与发布检查
+
+`.github/workflows/check.yml` 在推送和拉取请求时运行 Linux、macOS 和 Windows 检查。POSIX 平台可在本地运行 `uv run --with pynvim python scripts/test_locked.py`。脚本仅为测试提取 `lazy.nvim`、`snacks.nvim`、`LazyVim` 的锁定提交，在临时目录中运行 unittest。默认从 GitHub 获取，也可用 `WINDVIM_TEST_LAZY`、`WINDVIM_TEST_SNACKS`、`WINDVIM_TEST_LAZYVIM` 分别指定包含对应提交的本地 Git 仓库。Windows 使用原生安装和附加 UI 测试。
+
+发布前核对三平台结果和跳过原因。调整插件锁文件时，另跑真实设置界面、汉化与终端测试，记录插件实际提交。发布说明应列出支持的 Neovim 版本、安装与回滚步骤、已验证平台及未覆盖项。全新 Windows 网络安装需在空缓存环境单独验收。
+
 ## 源码分发
 
 用户可通过 [GitHub 公开仓库](https://github.com/tingfeng347/windvim) 克隆或下载源码包安装。提交改动后，也可以生成包含文档和截图的分享包：

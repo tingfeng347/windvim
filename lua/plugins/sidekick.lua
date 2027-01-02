@@ -223,7 +223,11 @@ return {
         pattern = "VeryLazy",
         once = true,
         callback = function()
-          local Terminal = require("sidekick.cli.terminal")
+          local ok, Terminal = pcall(require, "sidekick.cli.terminal")
+          if not ok or type(Terminal) ~= "table" or type(Terminal.open_win) ~= "function" then
+            vim.notify("WindVim: Sidekick 布局接口不可用 / Layout unavailable", vim.log.levels.WARN)
+            return
+          end
           local orig_open_win = Terminal.open_win
           function Terminal:open_win()
             -- `orig_open_win` returns early when the panel is already open or

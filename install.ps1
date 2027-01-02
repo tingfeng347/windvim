@@ -49,6 +49,8 @@ New-Item -ItemType Directory -Force -Path $configBase | Out-Null
 $staging = Join-Path $configBase ('.windvim-install-' + [guid]::NewGuid())
 Assert-WindVimTarget $staging $PSScriptRoot
 $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + ".$PID"
+$deployed = [Collections.Generic.List[string]]::new()
+$pathChanged = $false
 try {
     New-Item -ItemType Directory -Path $staging | Out-Null
     foreach ($dir in @('lua', 'local-plugins')) {
@@ -57,11 +59,28 @@ try {
     foreach ($file in @('init.lua', 'lazy-lock.json', 'lazyvim.json', '.neoconf.json', 'stylua.toml', 'LICENSE', 'NOTICE')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $staging
     }
+    $previous = Join-Path $paths.Config '.windvim-owner'
+    Assert-WindVimTarget $previous $PSScriptRoot
+    $owned = @()
+    if (Test-Path -LiteralPath $previous -PathType Leaf) {
+        $owned = @(Get-Content -LiteralPath $previous -Encoding utf8)
+    }
+    $manifest = @($AppName)
+    foreach ($target in @($paths.Data, $paths.State, $paths.Cache)) {
+        if (-not (Test-Path -LiteralPath $target) -or $target -in $owned -or (Test-WindVimLegacy $paths.Config)) {
+            $manifest += $target
+        }
+    }
+    Write-WindVimUtf8 (Join-Path $staging '.windvim-owner') ($manifest -join "`n")
     Backup-WindVimPath $paths.Config $stamp
+    $deployed.Add($paths.Config)
     Move-Item -LiteralPath $staging -Destination $paths.Config
     if (-not $NoLauncher) {
         New-Item -ItemType Directory -Force -Path $paths.Bin | Out-Null
-        foreach ($launcher in $launchers) { Backup-WindVimPath $launcher $stamp }
+        foreach ($launcher in $launchers) {
+            Backup-WindVimPath $launcher $stamp
+            $deployed.Add($launcher)
+        }
         $quotedNvim = $nvim.Replace("'", "''")
         $quotedCompiler = if ($dependencies.Compiler) { $dependencies.Compiler.Replace("'", "''") } else { '' }
         $body = @'
@@ -87,6 +106,7 @@ exit $code
             if ($paths.Bin.TrimEnd('\') -notin @($entries | ForEach-Object { $_.TrimEnd('\') })) {
                 $newPath = (@($entries) + $paths.Bin) -join ';'
                 [Environment]::SetEnvironmentVariable('PATH', $newPath, 'User')
+                $pathChanged = $true
             }
             $env:PATH = $paths.Bin + ';' + $env:PATH
         }
@@ -98,6 +118,18 @@ exit $code
         Write-Host "Start now: & '$($launchers[0])'"
         Write-Host 'Open a new terminal, then run: windvim'
     }
+} catch {
+    if ($pathChanged) { [Environment]::SetEnvironmentVariable('PATH', $userPath, 'User') }
+    $deployed.Reverse()
+    foreach ($target in $deployed) {
+        if (Test-Path -LiteralPath $target) {
+            Move-Item -LiteralPath $target -Destination "$target.failed.$stamp"
+        }
+        if (Test-Path -LiteralPath "$target.backup.$stamp") {
+            Move-Item -LiteralPath "$target.backup.$stamp" -Destination $target
+        }
+    }
+    throw
 } finally {
     if (Test-Path -LiteralPath $staging) {
         Assert-WindVimTarget $staging $PSScriptRoot

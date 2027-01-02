@@ -1,5 +1,6 @@
 """First-run UI and background installs with real Neovim/lazy.nvim, offline Git."""
 import json
+import errno
 import os
 from pathlib import Path
 import select
@@ -111,12 +112,18 @@ os.execv(os.environ['TEST_GIT'], ['git', *args])
             while time.monotonic() < until and proc.poll() is None:
                 if select.select([master], [], [], .05)[0]:
                     try:
-                        output.extend(os.read(master, 65536))
-                    except OSError:
+                        chunk = os.read(master, 65536)
+                        if not chunk:
+                            break
+                        output.extend(chunk)
+                    except OSError as error:
+                        if error.errno != errno.EIO:
+                            raise
                         break
-            if proc.poll() is None:
+            try:
+                proc.wait(timeout=max(0, until - time.monotonic()))
+            except subprocess.TimeoutExpired:
                 self.fail('Neovim timed out: ' + output.decode(errors='replace')[-6000:] + '\nLOG:\n' + (self.base / 'state/windvim/install.log').read_text())
-            proc.wait(timeout=2)
             self.assertEqual(proc.returncode, 0, output.decode(errors='replace')[-4000:])
         finally:
             if proc.poll() is None:

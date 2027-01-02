@@ -31,7 +31,7 @@ SNACKS = plugin_path("snacks.nvim", "WINDVIM_TEST_SNACKS")
 LAZYVIM = plugin_path("LazyVim", "WINDVIM_TEST_LAZYVIM")
 
 
-@unittest.skipUnless(pynvim and SNACKS and LAZYVIM and shutil.which(NVIM),
+@unittest.skipUnless(os.name != "nt" and pynvim and SNACKS and LAZYVIM and shutil.which(NVIM),
                      "requires pynvim, Neovim, Snacks and LazyVim plugin checkouts")
 class TerminalTest(unittest.TestCase):
     def wait_for(self, predicate, message):
