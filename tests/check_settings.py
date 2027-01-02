@@ -30,12 +30,14 @@ def start():
     global n
     n = pynvim.attach('child', argv=[os.environ.get('NVIM_BIN', 'nvim'), '--embed', '-i', 'NONE',
         '--cmd', 'set background=dark',
+        '--cmd', 'lua _G.original_cursor_api = vim.api.nvim_win_set_cursor',
         '--cmd', 'lua vim.api.nvim_create_autocmd("User",{pattern="LazyDone",once=true,callback=function() require("lazy.core.config").options.checker.enabled=false end})'])
     n.ui_attach(110, 38, rgb=True)
     time.sleep(.7)
     if n.current.buffer.name.endswith('NEWS.md'):
         n.command('close')
     wait(lambda: n.current.buffer.options['filetype'] == 'snacks_dashboard')
+    assert n.exec_lua('return vim.api.nvim_win_set_cursor == _G.original_cursor_api')
     n.command("let v:errmsg=''")
 
 
