@@ -364,6 +364,19 @@ assert(vim.deep_equal(read().overrides,{custom=42}))
 vim.fn.writefile({},s.path..'.lock')
 assert(not pcall(s.save,a,b))
 assert(vim.fn.filereadable(s.path..'.lock')==1)
+local host=vim.uv.os_gethostname()
+vim.fn.writefile({host.." "..vim.fn.getpid()},s.path..".lock")
+assert(not pcall(s.save,a,b))
+vim.fn.writefile({host.." 2147483647"},s.path..".lock")
+local kill=vim.uv.kill
+vim.uv.kill=function() return nil,"no such process","ESRCH" end
+local guard=s.path..".lock.recover-2147483647"
+vim.fn.writefile({},guard)
+assert(not pcall(s.save,a,b))
+vim.fn.delete(guard)
+assert(s.save(a,b)=='saved')
+assert(not vim.uv.fs_stat(guard))
+vim.uv.kill=kill
 ''')
 
     def test_recovery(self):
