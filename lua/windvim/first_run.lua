@@ -1,6 +1,31 @@
 local M = {}
 local state = require("windvim.install_state")
 
+local function load_after_vimenter(group)
+  local pick, register
+  vim.api.nvim_create_autocmd("User", {
+    group = group,
+    pattern = "LazyVimOptions",
+    once = true,
+    callback = function()
+      pick = LazyVim.pick
+      register = pick.register
+      pick.register = function(provider)
+        local accepted = register(provider)
+        if accepted and not pick.picker then
+          pick.picker = provider
+        end
+        return accepted
+      end
+    end,
+  })
+  local ok, err = pcall(require, "config.lazy")
+  if pick then
+    pick.register = register
+  end
+  return ok, err
+end
+
 function M.start()
   -- Automation retains normal synchronous/headless lazy.nvim semantics.
   for _, arg in ipairs(vim.v.argv) do
@@ -33,7 +58,7 @@ function M.start()
 
   local function finish(result)
     screen.close()
-    local ok, err = pcall(require, "config.lazy")
+    local ok, err = load_after_vimenter(group)
     if not ok then
       append({ tostring(err) })
       screen.open(log)
