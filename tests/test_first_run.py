@@ -45,12 +45,20 @@ class FirstRunTests(unittest.TestCase):
         (host / 'lua/fixture_specs/init.lua').write_text('''
 return {{ url = vim.env.TEST_LEAF, name = 'leaf', lazy = true,
   build = function()
+    if vim.g.windvim_install_worker then
+      -- Make the progress timer observe the build before it finishes.
+      local pending = vim.fn.stdpath('state') .. '/install-pending-builds.json'
+      local state = require('windvim.install_state')
+      assert(vim.wait(3000, function()
+        return vim.tbl_contains(state.read(pending) or {}, 'leaf')
+      end, 10), 'in-progress build was not recorded')
+    end
     local flag = vim.env.HOME .. '/build-first-attempt'
     if vim.env.TEST_FAIL_BUILD == '1' and vim.fn.filereadable(flag) == 0 then
       vim.fn.writefile({'failed once'}, flag)
       error('transient build failure')
     end
-    vim.fn.writefile({'built'}, vim.env.HOME .. '/build-complete')
+    vim.fn.writefile({'built'}, vim.env.HOME .. '/build-complete', 'a')
   end }}
 ''')
         self.repo(host)
@@ -131,6 +139,14 @@ os.execv(os.environ['TEST_GIT'], ['git', *args])
                 proc.wait()
             os.close(master)
 
+    def test_progress_update_does_not_repeat_a_successful_build(self):
+        worker = self.config / 'lua/windvim/install_worker.lua'
+        result = subprocess.run([os.environ.get('NVIM_BIN', 'nvim'), '--headless', '-u', 'NONE',
+                                 '-i', 'NONE', '-n', '-l', worker, self.base / 'result.json'],
+                                env=self.env, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.base / 'build-complete').read_text().splitlines(), ['built'])
+
     def test_animated_home_then_late_plugins_build_and_load_in_same_process(self):
         self.env['TEST_FAIL_BUILD'] = '1'
         file = self.base / 'hello.txt'
@@ -170,6 +186,7 @@ vim.defer_fn(function() vim.cmd('cquit 2') end, 15000)
         log = (self.base / 'state/windvim/install.log').read_text()
         self.assertIn('transient build failure', log)
         self.assertIn('attempt 2', log)
+        self.assertEqual(json.loads((self.base / 'state/windvim/install-pending-builds.json').read_text()), [])
         # A returning launch must go straight to the fully loaded configuration.
         self.launch("assert(vim.g.fixture_loaded == vim.fn.getpid()); assert(not vim.g.windvim_installing); vim.cmd('qa!')")
 
