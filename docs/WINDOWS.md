@@ -82,4 +82,6 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./uninstall.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File ./uninstall.ps1 -Purge
 ```
 
+安装器在配置目录写入 `.windvim-owner`，记录应用名和可清理的数据路径。旧版通过 `NOTICE` 和 `lua/windvim/first_run.lua` 识别。普通卸载在保留的数据目录写入 `.windvim-retained`，便于后续单独清理。无法确认归属时，`-Purge` 会停止。请检查应用名和 XDG 路径。
+
 卸载只备份所选应用配置与匹配的启动器，保留其他应用、系统依赖、AI 登录状态和共享 PATH 目录。自定义应用名使用 `-AppName NAME`，保留启动器使用 `-NoLauncher`。WSL 仍使用 `install.sh`，分别管理插件、语言服务器、终端和 AI CLI。

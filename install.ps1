@@ -57,6 +57,19 @@ try {
     foreach ($file in @('init.lua', 'lazy-lock.json', 'lazyvim.json', '.neoconf.json', 'stylua.toml', 'LICENSE', 'NOTICE')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $staging
     }
+    $previous = Join-Path $paths.Config '.windvim-owner'
+    Assert-WindVimTarget $previous $PSScriptRoot
+    $owned = @()
+    if (Test-Path -LiteralPath $previous -PathType Leaf) {
+        $owned = @(Get-Content -LiteralPath $previous -Encoding utf8)
+    }
+    $manifest = @($AppName)
+    foreach ($target in @($paths.Data, $paths.State, $paths.Cache)) {
+        if (-not (Test-Path -LiteralPath $target) -or $target -in $owned -or (Test-WindVimLegacy $paths.Config)) {
+            $manifest += $target
+        }
+    }
+    Write-WindVimUtf8 (Join-Path $staging '.windvim-owner') ($manifest -join "`n")
     Backup-WindVimPath $paths.Config $stamp
     Move-Item -LiteralPath $staging -Destination $paths.Config
     if (-not $NoLauncher) {

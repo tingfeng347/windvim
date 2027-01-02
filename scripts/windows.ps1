@@ -8,6 +8,14 @@ function Get-WindVimAbsolutePath([string]$Value) {
     [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Value))
 }
 
+function Test-WindVimLegacy([string]$Config) {
+    $notice = Join-Path $Config 'NOTICE'
+    return (-not (Test-Path -LiteralPath (Join-Path $Config '.windvim-owner')) -and
+        (Test-Path -LiteralPath (Join-Path $Config 'lua/windvim/first_run.lua') -PathType Leaf) -and
+        (Test-Path -LiteralPath $notice -PathType Leaf) -and
+        (Get-Content -LiteralPath $notice -TotalCount 1) -ceq 'WindVim')
+}
+
 function Get-WindVimPaths([string]$AppName) {
     if ($AppName -cnotmatch '^[a-zA-Z0-9][a-zA-Z0-9_-]*$') {
         throw 'App name must contain only letters, digits, _ or -'

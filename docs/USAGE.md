@@ -272,6 +272,8 @@ Leader 键是 **空格**。大多数行为沿用 [LazyVim 默认快捷键](https
 ./uninstall.sh --appname my-windvim --no-launcher
 ```
 
+安装器用配置目录中的 `.windvim-owner` 记录应用名和可清理的数据路径。旧版通过 `NOTICE` 和 `lua/windvim/first_run.lua` 识别。安装前已有且无法确认归属的数据不会自动接管。请保持安装时的 XDG 路径，清理检查失败时先核对目录内容。普通卸载会在保留的数据目录写入 `.windvim-retained`，供稍后执行 `--purge` 时核对。配置目录本身是符号链接时会拒绝卸载。
+
 默认将配置移为同目录下的 `windvim.backup.<时间戳>.<进程号>`，匹配安装器生成内容和应用名的启动器也会备份；其他启动器保留。重复运行可直接退出，无需安装 Neovim。
 
 `--purge` 删除指定应用的插件、缓存与语言状态，默认路径是 `~/.local/share/windvim`、`~/.cache/windvim`、`~/.local/state/windvim`。脚本支持 `XDG_CONFIG_HOME`、`XDG_DATA_HOME`、`XDG_CACHE_HOME`、`XDG_STATE_HOME` 和 `WINDVIM_BIN_DIR`；配置备份和其他应用保留。通过符号链接共享的数据只移除链接，不删除链接指向的目录。

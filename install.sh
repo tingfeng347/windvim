@@ -70,6 +70,16 @@ rsync -a --exclude='__pycache__/' --exclude='*.pyc' \
 for file in init.lua lazy-lock.json lazyvim.json .neoconf.json stylua.toml LICENSE NOTICE; do
     cp "$SOURCE_DIR/$file" "$STAGING/"
 done
+printf '%s\n' "$APPNAME" > "$STAGING/.windvim-owner"
+for base in "${XDG_DATA_HOME:-$HOME/.local/share}" "${XDG_CACHE_HOME:-$HOME/.cache}" "${XDG_STATE_HOME:-$HOME/.local/state}"; do
+    target="${base%/}/$APPNAME"
+    [[ "$base" = /* && "$base" != *$'\n'* ]] || fail "Invalid data path: $base"
+    if { [ ! -e "$target" ] && [ ! -L "$target" ]; } ||
+        { [ ! -L "$DEST" ] && [ ! -L "$DEST/.windvim-owner" ] && [ -f "$DEST/.windvim-owner" ] && grep -Fxq -- "$target" "$DEST/.windvim-owner"; } ||
+        { [ ! -L "$DEST" ] && [ ! -f "$DEST/.windvim-owner" ] && [ -f "$DEST/lua/windvim/first_run.lua" ] && [ -f "$DEST/NOTICE" ] && grep -qx WindVim "$DEST/NOTICE"; }; then
+        printf '%s\n' "$target" >> "$STAGING/.windvim-owner"
+    fi
+done
 STAMP="$(date +%Y%m%d-%H%M%S).$$"
 if [ -e "$DEST" ] || [ -L "$DEST" ]; then
     mv "$DEST" "$DEST.backup.$STAMP"

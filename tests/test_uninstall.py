@@ -23,6 +23,8 @@ class UninstallTests(unittest.TestCase):
             for app in ('windvim', 'nvim', 'lazyvim'):
                 (home / app).mkdir(parents=True)
                 (home / app / 'marker').write_text(app)
+        (self.homes['config'] / 'windvim/.windvim-owner').write_text(
+            'windvim\n' + '\n'.join(str(home / 'windvim') for home in self.homes.values()))
         self.bin.mkdir()
         self.launcher = self.bin / 'windvim'
         self.launcher.write_text('#!/usr/bin/env sh\nexport NVIM_APPNAME=\'windvim\'\nexec "${NVIM_BIN:-nvim}" "$@"\n')
@@ -64,6 +66,8 @@ class UninstallTests(unittest.TestCase):
     def test_custom_appname_keeps_default_install_and_launcher(self):
         for home in self.homes.values():
             (home / 'my-windvim').mkdir()
+        (self.homes['config'] / 'my-windvim/.windvim-owner').write_text(
+            'my-windvim\n' + '\n'.join(str(home / 'my-windvim') for home in self.homes.values()))
         self.uninstall('--appname', 'my-windvim', '--purge')
         for home in self.homes.values():
             self.assertFalse((home / 'my-windvim').exists())
@@ -81,7 +85,7 @@ class UninstallTests(unittest.TestCase):
         shared = self.base / 'shared'
         shared.mkdir()
         (shared / 'marker').write_text('shared data')
-        for home in self.homes.values():
+        for home in (self.homes[key] for key in ('data', 'cache', 'state')):
             shutil.rmtree(home / 'windvim')
             (home / 'windvim').symlink_to(shared, target_is_directory=True)
         self.launcher.unlink()
@@ -89,10 +93,44 @@ class UninstallTests(unittest.TestCase):
         self.uninstall('--purge')
         self.assertEqual((shared / 'marker').read_text(), 'shared data')
         backup, = self.homes['config'].glob('windvim.backup.*')
-        self.assertTrue(backup.is_symlink())
+        self.assertTrue(backup.is_dir())
         self.assertTrue(self.launcher.is_symlink())
         for name in ('data', 'cache', 'state'):
             self.assertFalse((self.homes[name] / 'windvim').is_symlink())
+
+    def test_rejects_unrelated_config_and_data(self):
+        self.uninstall('--appname', 'nvim', '--purge', success=False)
+        self.assert_other_apps()
+        (self.homes['config'] / 'windvim/.windvim-owner').write_text('windvim\n')
+        self.uninstall('--purge', success=False)
+        self.assertTrue((self.homes['config'] / 'windvim/marker').exists())
+
+    def test_changed_data_home_refuses_purge_before_backup(self):
+        foreign = self.base / 'other'
+        (foreign / 'windvim').mkdir(parents=True)
+        self.uninstall('--purge', env=dict(self.env, XDG_DATA_HOME=str(foreign)), success=False)
+        self.assertTrue((foreign / 'windvim').exists())
+        self.assertTrue((self.homes['config'] / 'windvim').exists())
+        self.assertTrue(self.launcher.exists())
+
+    @unittest.skipUnless(shutil.which('nvim') and shutil.which('rsync'), 'requires nvim and rsync')
+    def test_installer_does_not_claim_existing_data(self):
+        env = dict(self.env, NVIM_BIN=shutil.which('nvim'))
+        subprocess.run(['bash', str(ROOT / 'install.sh'), '--force', '--appname', 'nvim',
+                        '--no-launcher', '--no-deps'], env=env, check=True, capture_output=True)
+        self.uninstall('--appname', 'nvim', '--purge', success=False)
+        self.assertTrue((self.homes['data'] / 'nvim/marker').is_file())
+        self.assertTrue((self.homes['config'] / 'nvim/init.lua').is_file())
+
+    def test_legacy_then_purge(self):
+        config = self.homes['config'] / 'windvim'
+        (config / '.windvim-owner').unlink()
+        (config / 'NOTICE').write_text('WindVim\n')
+        (config / 'lua/windvim').mkdir(parents=True)
+        (config / 'lua/windvim/first_run.lua').touch()
+        self.uninstall()
+        self.uninstall('--purge')
+        self.assertFalse((self.homes['data'] / 'windvim').exists())
 
     def test_invalid_options_and_paths_fail_before_mutation(self):
         for args in [('--appname', '../nvim'), ('--appname', ''), ('--appname',), ('--unknown',)]:

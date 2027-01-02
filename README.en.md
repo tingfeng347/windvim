@@ -155,7 +155,7 @@ Plugin data is kept by default. Append `-Purge` to remove plugins, cache and sta
 ./uninstall.sh --purge
 ```
 
-The script moves the configuration and matching launcher to timestamped backups. Plugin data, cache and state are kept unless `--purge` is specified; configuration backups remain. System packages and the downloaded Neovim tools directory are retained. Use `--appname NAME` for a custom installation, or `--no-launcher` to keep the launcher. XDG paths and `WINDVIM_BIN_DIR` are supported.
+Uninstall checks ownership before moving the configuration. Keep the original app name and XDG paths for data cleanup. The script moves the configuration and matching launcher to timestamped backups. Plugin data, cache and state are kept unless `--purge` is specified; configuration backups remain. System packages and the downloaded Neovim tools directory are retained. Use `--appname NAME` for a custom installation, or `--no-launcher` to keep the launcher. XDG paths and `WINDVIM_BIN_DIR` are supported.
 
 ## Keymaps
 

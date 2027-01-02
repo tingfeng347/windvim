@@ -247,6 +247,10 @@ if ($result -isnot [hashtable] -or $result.Binary -ne 'selected-nvim.exe' -or $r
 ''', encoding='utf-8')
         self.run_ps(probe, env=dict(self.env, TEST_ROOT=str(ROOT)))
 
+    def test_unowned_config_is_preserved(self):
+        self.run_ps(ROOT / 'uninstall.ps1', '-AppName', 'nvim', '-Purge', success=False)
+        self.assertTrue((self.config / 'nvim/user.lua').exists())
+
     def test_uninstall_preserves_data_then_purge_removes_only_app_data(self):
         self.install()
         folders = [self.base / 'data/windvim-data', self.base / 'state/windvim-data', self.base / 'cache/windvim']

@@ -58,6 +58,33 @@ if [ "$LAUNCHER" -eq 1 ]; then
     check_target "$BIN_DIR" windvim
 fi
 
+config="${CONFIG_HOME%/}/$APPNAME"
+owner="$config/.windvim-owner"
+legacy=0
+if [ -e "$config" ] || [ -L "$config" ]; then
+    [ ! -L "$config" ] || fail "Refusing linked config: $config"
+    if [ -f "$owner" ] && [ ! -L "$owner" ]; then
+        [ "$(head -n 1 "$owner")" = "$APPNAME" ] || fail "Wrong WindVim owner: $config"
+    elif [ -f "$config/lua/windvim/first_run.lua" ] && [ -f "$config/NOTICE" ] && grep -qx WindVim "$config/NOTICE"; then
+        legacy=1
+    else
+        fail "Not a WindVim installation: $config"
+    fi
+fi
+for base in "$DATA_HOME" "$CACHE_HOME" "$STATE_HOME"; do
+    path="${base%/}/$APPNAME"
+    if [ ! -e "$path" ] && [ ! -L "$path" ]; then continue; fi
+    if [ "$path" = "$config" ]; then continue; fi
+    retained="$path/.windvim-retained"
+    if [ "$legacy" -eq 1 ] || { [ -f "$owner" ] && grep -Fxq -- "$path" "$owner"; }; then
+        if [ "$PURGE" -eq 0 ] && [ ! -L "$path" ] && [ -d "$path" ] && [ ! -e "$retained" ] && [ ! -L "$retained" ]; then
+            (set -C; printf '%s\n' "$config" > "$retained")
+        fi
+    elif [ "$PURGE" -eq 1 ]; then
+        [ ! -L "$path" ] && [ -f "$retained" ] && [ ! -L "$retained" ] && [ "$(cat "$retained")" = "$config" ] ||
+            fail "Refusing unowned data: $path"
+    fi
+done
 STAMP="$(date +%Y%m%d-%H%M%S).$$"
 backup() {
     local path="$1"
