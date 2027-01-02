@@ -17,6 +17,7 @@ if os.name != 'nt':
     import fcntl
 
 from test_lazy_lock import LAZY
+from test_terminal import LAZYVIM
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -189,6 +190,29 @@ vim.defer_fn(function() vim.cmd('cquit 2') end, 15000)
         self.assertEqual(json.loads((self.base / 'state/windvim/install-pending-builds.json').read_text()), [])
         # A returning launch must go straight to the fully loaded configuration.
         self.launch("assert(vim.g.fixture_loaded == vim.fn.getpid()); assert(not vim.g.windvim_installing); vim.cmd('qa!')")
+
+    @unittest.skipUnless(LAZYVIM, 'requires a LazyVim checkout')
+    def test_picker_works_immediately_after_install(self):
+        self.env['WINDVIM_TEST_LAZYVIM'] = str(LAZYVIM)
+        with (self.config / 'lua/config/lazy.lua').open('a') as config:
+            config.write('''
+vim.opt.rtp:append(vim.env.WINDVIM_TEST_LAZYVIM)
+require('lazyvim.config').load('options')
+require('lazyvim.plugins.extras.editor.snacks_picker')
+''')
+        self.launch('''
+local function check_picker()
+  if vim.g.windvim_installing then
+    vim.defer_fn(check_picker, 50)
+    return
+  end
+  local source
+  _G.Snacks = { picker = { pick = function(name) source = name end } }
+  LazyVim.pick.open('live_grep', { root = false })
+  vim.cmd(source == 'grep' and 'qa!' or 'cquit 1')
+end
+vim.defer_fn(check_picker, 50)
+''')
 
     def test_failed_download_stays_visible_then_manual_retry_in_same_window(self):
         self.env['TEST_FAIL_GIT'] = '1'
