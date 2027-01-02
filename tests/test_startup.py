@@ -76,13 +76,24 @@ printf '%s\n' 'return { setup = function() end }' > "$target/lua/lazy/init.lua"
                           'First download left a blank terminal without any startup progress')
         finally:
             try:
-                os.killpg(child.pid, signal.SIGTERM)
+                os.write(master, b'q')
                 try:
-                    child.wait(timeout=2)
+                    deadline = time.monotonic() + 5
+                    while child.poll() is None and time.monotonic() < deadline:
+                        if select.select([master], [], [], 0.05)[0]:
+                            try:
+                                if not os.read(master, 65536):
+                                    break
+                            except OSError:
+                                break
+                    child.wait(timeout=1)
+                    self.assertEqual(child.returncode, 0)
+                    self.assertFalse(list((self.base / 'state/windvim').glob('install-*.json.progress')))
                 except subprocess.TimeoutExpired:
                     # Only the test's private session and simulated slow Git.
                     os.killpg(child.pid, signal.SIGKILL)
                     child.wait(timeout=5)
+                    raise
             finally:
                 os.close(master)
 
