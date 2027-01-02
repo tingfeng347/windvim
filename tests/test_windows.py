@@ -247,6 +247,14 @@ if ($result -isnot [hashtable] -or $result.Binary -ne 'selected-nvim.exe' -or $r
 ''', encoding='utf-8')
         self.run_ps(probe, env=dict(self.env, TEST_ROOT=str(ROOT)))
 
+    def test_launcher_failure_restores_old_config(self):
+        self.install('-NoLauncher')
+        (self.config / 'windvim/mine').touch()
+        self.bin.write_text('blocked')
+        self.install('-Force', success=False)
+        self.assertTrue((self.config / 'windvim/mine').exists())
+        self.assertEqual(self.bin.read_text(), 'blocked')
+
     def test_unowned_config_is_preserved(self):
         self.run_ps(ROOT / 'uninstall.ps1', '-AppName', 'nvim', '-Purge', success=False)
         self.assertTrue((self.config / 'nvim/user.lua').exists())

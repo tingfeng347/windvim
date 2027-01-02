@@ -79,6 +79,19 @@ class InstallTests(unittest.TestCase):
         backup, = self.bin.glob('windvim.backup.*')
         self.assertEqual(backup.read_text(), 'my old launcher')
 
+    def test_rollback_on_shell_config_failure(self):
+        self.install('--no-path')
+        target = self.config / 'windvim'
+        (target / 'mine').touch()
+        launcher = self.bin / 'windvim'
+        launcher.write_text('old')
+        (self.home / '.bashrc').write_text('original')
+        (self.home / '.profile').mkdir()
+        self.install('--force', success=False)
+        self.assertEqual(launcher.read_text(), 'old')
+        self.assertTrue((target / 'mine').exists())
+        self.assertEqual((self.home / '.bashrc').read_text(), 'original')
+
     def test_custom_appname_without_launcher(self):
         self.install('--appname', 'windvim-test', '--no-launcher')
         self.assertTrue((self.config / 'windvim-test/init.lua').is_file())
