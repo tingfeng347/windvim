@@ -1,6 +1,5 @@
 local M = {}
 local maintenance = require("windvim.maintenance")
-local report
 
 local function t(zh, en)
   local lang = package.loaded.lazyvim_i18n
@@ -54,6 +53,14 @@ local function repair(report)
   end)
 end
 
+local function update(path)
+  maintenance.scan(function(report)
+    safely(function()
+      maintenance.update(path, report)
+    end)
+  end)
+end
+
 local function change(report, rollback)
   if #report.errors + #report.dirty > 0 then
     vim.notify(
@@ -64,7 +71,7 @@ local function change(report, rollback)
   end
   if not rollback then
     confirm(t("创建快照并更新已安装的插件？", "Snapshot and update installed plugins?"), function()
-      maintenance.update()
+      update()
     end)
     return
   end
@@ -82,7 +89,7 @@ local function change(report, rollback)
   }, function(file)
     if file then
       confirm(t("保存当前快照并回滚？", "Snapshot current versions and restore?"), function()
-        maintenance.update(file)
+        update(file)
       end)
     end
   end)
@@ -90,30 +97,25 @@ end
 
 -- The management page shares the preferences window and its draft.
 function M.open()
-  report = nil
   require("windvim.settings.ui").open(true)
 end
 
-function M.refresh()
-  report = maintenance.scan()
-  return report
-end
-
-function M.page()
-  local current = report
+function M.page(report, pending)
+  local checked = report ~= nil
+  report = report or { total = vim.tbl_count(require("lazy.core.config").plugins), errors = {}, dirty = {} }
   local v = vim.version()
-  local total = current and current.total or vim.tbl_count(require("lazy.core.config").plugins)
   local info = ("Neovim %d.%d.%d   ·   %d %s   ·   %d %s"):format(
     v.major,
     v.minor,
     v.patch,
-    total,
+    report.total,
     t("个插件", "plugins"),
     #maintenance.snapshots(),
     t("份快照", "snapshots")
   )
-  local clean = current and #current.errors + #current.dirty == 0
-  local status = not current and t("○ 尚未检查 Git 工作区", "○ Git worktrees not checked yet")
+  local clean = checked and #report.errors + #report.dirty == 0
+  local status = pending and t("正在检查 Git 工作区…", "Checking Git worktrees…")
+    or not checked and t("按 d 检查 Git 工作区", "Press d to check Git worktrees")
     or clean and t("✓ 未发现 Git 工作区冲突", "✓ No Git working tree conflicts")
     or t("! 有本地改动或仓库异常，更新已暂停", "! Changes or repository errors block updates")
   local missing = {}
@@ -127,21 +129,21 @@ function M.page()
       key = "u",
       label = t("更新插件并保留快照", "Update plugins with snapshot"),
       run = function()
-        change(M.refresh(), false)
+        change(report, false)
       end,
     },
     {
       key = "r",
       label = t("备份并修复本地改动", "Stash local changes"),
       run = function()
-        repair(M.refresh())
+        repair(report)
       end,
     },
     {
       key = "b",
       label = t("从快照回滚", "Restore snapshot"),
       run = function()
-        change(M.refresh(), true)
+        change(report, true)
       end,
     },
     {
@@ -168,10 +170,10 @@ function M.page()
   local function issue(label)
     table.insert(rows, { label = label:gsub("[\r\n]+", " "), hl = "DiagnosticWarn" })
   end
-  for _, err in ipairs(current and current.errors or {}) do
+  for _, err in ipairs(report.errors) do
     issue(err)
   end
-  for _, item in ipairs(current and current.dirty or {}) do
+  for _, item in ipairs(report.dirty) do
     for _, file in ipairs(item.changes) do
       issue(item.name .. "  " .. file)
     end

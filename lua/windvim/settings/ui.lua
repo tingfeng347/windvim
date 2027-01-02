@@ -46,7 +46,7 @@ function M.open(manage, pick_theme)
     return native_background and f.key == "appearance.transparent"
   end
   local group, index, query, sidebar = manage and maintenance or 1, 1, "", false
-  local page
+  local page, report, pending
   local hit, divider, visible = {}, 0, 1
   local last_group, last_index = 1, 1
   local function managing()
@@ -101,7 +101,7 @@ function M.open(manage, pick_theme)
   end
   local function refresh()
     if managing() then
-      page = page or require("windvim.center").page()
+      page = page or require("windvim.center").page(report, pending)
       rows = page.rows
       index = math.min(index, #rows)
       return
@@ -542,10 +542,31 @@ function M.open(manage, pick_theme)
         end
         render()
       end)
-    elseif action.key == "d" then
-      require("windvim.center").refresh()
-      page = nil
-      index = 1
+    elseif vim.tbl_contains({ "d", "u", "b", "r" }, action.key) then
+      if pending then
+        return
+      end
+      if action.key ~= "d" and count() > 0 then
+        message = tr("请先保存或放弃修改", "Save or discard edits first")
+        return
+      end
+      page, report, pending, index = nil, nil, true, 1
+      require("windvim.maintenance").scan(function(result)
+        if not valid() then
+          return
+        end
+        page, report, pending = nil, result, false
+        render()
+        if not managing() or count() > 0 or action.key == "d" or api.nvim_get_current_win() ~= win then
+          return
+        end
+        if action.key ~= "r" and #result.errors + #result.dirty > 0 then
+          return
+        end
+        local run = page.actions[action.key].run
+        close()
+        run()
+      end)
     elseif action.run then
       if count() > 0 then
         message = tr("请先按 s 保存草稿，或按 q 放弃修改", "Save edits with s or discard with q first")

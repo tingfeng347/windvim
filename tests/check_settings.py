@@ -66,6 +66,9 @@ with tempfile.TemporaryDirectory() as tmp:
         wait(lambda: '偏好设置' in text())
         center = n.current.window.handle
         assert '插件维护' in text() and '外观与主题' in text()
+        assert '按 d 检查' in text()
+        keys('d')
+        wait(lambda: '正在检查' not in text() and '按 d 检查' not in text())
         keys('<Left><Right>')
         assert n.current.window.handle == center and '更新插件' in text()
         keys('s')
